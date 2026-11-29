@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { getLibrariesAdmin, getAllTagNames, adminKeys } from '@/api/absAdmin'
 import type { ABSAdminUser, ABSUserPermissions, ABSUserType } from '@/api/absAdmin'
 import type { AbsTarget } from '@/api/absLibrary'
+import { getHsPermissions, hsDuplicateKeys } from '@/api/hsDuplicates'
 import { Icon } from '@/components/common/Icon'
 import { Modal } from '@/components/common/Modal'
 import {
@@ -16,21 +17,30 @@ function Toggle({
   on,
   onChange,
   label,
+  description,
+  disabled,
 }: {
   on: boolean
   onChange: (v: boolean) => void
   label: string
+  description?: string
+  disabled?: boolean
 }) {
   return (
     <div className="field-row">
       <div className="fr-meta">
         <div className="fr-t">{label}</div>
+        {description && <div className="fr-d">{description}</div>}
       </div>
       <div
         className={'toggle' + (on ? ' on' : '')}
         role="switch"
         aria-checked={on}
-        onClick={() => onChange(!on)}
+        aria-disabled={disabled || undefined}
+        style={disabled ? { opacity: 0.5, cursor: 'not-allowed' } : undefined}
+        onClick={() => {
+          if (!disabled) onChange(!on)
+        }}
       >
         <i />
       </div>
@@ -89,6 +99,8 @@ export interface EditPermissionsValues {
   type: ABSUserType
   isActive: boolean
   permissions: ABSUserPermissions
+  /** HearthShelf permissions the admin changed: { permission: granted }. */
+  hsPermissions?: Record<string, boolean>
 }
 
 interface EditPermissionsModalProps {
@@ -120,6 +132,17 @@ export function EditPermissionsModal({
     queryFn: () => getAllTagNames(target),
     staleTime: 5 * 60 * 1000,
   })
+
+  // HearthShelf's own permissions (box-side). Null on a box without them: the
+  // section is hidden.
+  const { data: hsPerms } = useQuery({
+    queryKey: hsDuplicateKeys.permissions(target.serverId),
+    queryFn: () => getHsPermissions(target),
+    staleTime: 60 * 1000,
+    retry: false,
+  })
+  const [hsEdits, setHsEdits] = useState<Record<string, boolean>>({})
+  const hsGranted = new Set(hsPerms?.grants?.[user.id] ?? [])
 
   const [type, setType] = useState<ABSUserType>((user.type as ABSUserType) ?? 'user')
   const [isActive, setIsActive] = useState(user.isActive)
@@ -156,7 +179,15 @@ export function EditPermissionsModal({
     }))
 
   const submit = () => {
-    onSubmit({ type, isActive, permissions: perms })
+    const hsPermissions = Object.fromEntries(
+      Object.entries(hsEdits).filter(([key, on]) => on !== hsGranted.has(key)),
+    )
+    onSubmit({
+      type,
+      isActive,
+      permissions: perms,
+      ...(Object.keys(hsPermissions).length ? { hsPermissions } : {}),
+    })
   }
 
   return (
@@ -217,6 +248,33 @@ export function EditPermissionsModal({
           onChange={(v) => setPerm(t.key, v)}
         />
       ))}
+
+      {hsPerms && Object.keys(hsPerms.catalog).length > 0 && (
+        <>
+          <div className="section-head" style={{ marginTop: 18 }}>
+            <Icon name="local_fire_department" />
+            <h2>HearthShelf</h2>
+          </div>
+          {(isRoot || type === 'admin') && (
+            <p className="hint" style={{ marginTop: 0, color: 'var(--text-muted)' }}>
+              Admins can always do these.
+            </p>
+          )}
+          {Object.entries(hsPerms.catalog).map(([key, info]) => {
+            const admin = isRoot || type === 'admin'
+            return (
+              <Toggle
+                key={key}
+                label={info.label}
+                description={info.description}
+                disabled={admin}
+                on={admin || (hsEdits[key] ?? hsGranted.has(key))}
+                onChange={(v) => setHsEdits((e) => ({ ...e, [key]: v }))}
+              />
+            )
+          })}
+        </>
+      )}
 
       {!perms.accessAllLibraries && (
         <div className="field full" style={{ marginTop: 14 }}>

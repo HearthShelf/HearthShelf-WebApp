@@ -55,6 +55,7 @@ import { useFollowedAbsSeriesIds } from '@/hooks/useSubscriptions'
 import { useRatings, useSetRating } from '@/hooks/useRatings'
 import { StarRating } from '@/components/common/StarRating'
 import { applyLibraryFilter, ratingKeyForItem, type LibrarySort } from '@hearthshelf/core'
+import { DuplicateEntriesCard } from '@/components/config/DuplicateEntriesCard'
 
 type Tab = 'books' | 'series' | 'authors' | 'narrators'
 type View = 'grid' | 'list'
@@ -737,6 +738,15 @@ export function LibraryPage() {
             </div>
           )}
         </div>
+
+        {/* Admins clean up from Settings > Libraries; a user an admin allowed to
+            clean up duplicates gets the same notice here. */}
+        {target && me && !isAdmin && (
+          <DuplicateEntriesCard
+            target={target}
+            style={{ marginTop: 0, marginBottom: 'var(--s4)' }}
+          />
+        )}
 
         {isMobile && (
           <form

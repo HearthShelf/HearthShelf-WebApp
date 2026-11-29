@@ -37,6 +37,7 @@ import { ErrorState } from '@/components/common/ErrorState'
 import { NotesSection } from '@/components/library/NotesSection'
 import { ClubSection } from '@/components/library/ClubSection'
 import { useDuplicateIndex } from '@/lib/duplicates'
+import { getHsDuplicates, hsDuplicateKeys } from '@/api/hsDuplicates'
 import { resolveKeeperId } from '@hearthshelf/core'
 
 type DetailTab = 'chapters' | 'tracks' | 'ebook' | 'files' | 'notes'
@@ -126,6 +127,14 @@ export function ItemDetailPage() {
   const canEdit = me?.type === 'admin' || me?.type === 'root' || me?.permissions?.update === true
   const canDownload = me?.permissions?.download !== false
   const isServerAdmin = me?.type === 'admin' || me?.type === 'root'
+  // A user an admin allowed to clean up duplicates (HearthShelf permission).
+  const { data: hsDuplicates } = useQuery({
+    queryKey: hsDuplicateKeys.duplicates(target?.serverId ?? ''),
+    queryFn: () => getHsDuplicates(target!),
+    enabled: Boolean(target) && Boolean(me) && !isServerAdmin && duplicateCount > 0,
+    staleTime: 60 * 1000,
+    retry: false,
+  })
 
   // Who else finished this book (privacy-filtered server-side). Degrades to
   // an empty, unavailable response on older servers - the chips row hides.
@@ -295,7 +304,7 @@ export function ItemDetailPage() {
         {title}
       </div>
 
-      {isServerAdmin && duplicateCount > 0 && (
+      {(isServerAdmin || hsDuplicates?.canCleanUp) && duplicateCount > 0 && (
         <div
           className="cfg-card"
           style={{ marginBottom: 'var(--s4)', display: 'flex', alignItems: 'center', gap: 10 }}
@@ -303,7 +312,7 @@ export function ItemDetailPage() {
           <Icon name="content_copy" style={{ color: 'var(--accent)' }} />
           <span style={{ fontSize: 14 }}>
             Your server listed this book twice. Listeners only see it once.{' '}
-            <Link className="lnk" to="/config/libraries">
+            <Link className="lnk" to={isServerAdmin ? '/config/libraries' : '/library'}>
               Clean up duplicates
             </Link>
           </span>

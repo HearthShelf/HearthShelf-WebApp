@@ -44,7 +44,12 @@ function origin(t: AbsTarget): string {
   return t.serverUrl.replace(/\/$/, '')
 }
 
-async function hsFetch<T>(t: AbsTarget, path: string, options: RequestInit = {}): Promise<T> {
+/** Call the connected box's HearthShelf backend (/hs/*) with the per-server ABS token. */
+export async function hsFetch<T>(
+  t: AbsTarget,
+  path: string,
+  options: RequestInit = {},
+): Promise<T> {
   const token = getAbsToken(t.serverId)
   if (!token) throw new HostedError('no_token', 401, null)
   let res: Response

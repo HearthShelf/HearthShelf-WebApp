@@ -12,6 +12,7 @@ import {
   type ABSUserMediaProgress,
 } from '@/api/absAdmin'
 import { getLinkedAbsUserIds, hostedKeys } from '@/api/absHosted'
+import { getHsPermissions, hsDuplicateKeys, setHsPermission } from '@/api/hsDuplicates'
 import {
   EditUserAccountModal,
   type EditUserAccountValues,
@@ -23,6 +24,7 @@ import {
 } from '@/components/config/EditPermissionsModal'
 import { useActiveServer } from '@/hooks/useActiveServer'
 import {
+  isAdminAccountType,
   fmtSessDate,
   formatDuration,
   formatTimestamp,
@@ -62,6 +64,15 @@ export function ConfigUserDetail({ userId }: { userId: string }) {
   const { data: linkedIds } = useQuery({
     queryKey: hostedKeys.linkedUsers(target?.serverId ?? ''),
     queryFn: () => getLinkedAbsUserIds(target!),
+    enabled: Boolean(target),
+    staleTime: 60 * 1000,
+    retry: false,
+  })
+
+  // HearthShelf's own permissions; null on a box without them.
+  const { data: hsPerms } = useQuery({
+    queryKey: hsDuplicateKeys.permissions(target?.serverId ?? ''),
+    queryFn: () => getHsPermissions(target!),
     enabled: Boolean(target),
     staleTime: 60 * 1000,
     retry: false,
@@ -141,6 +152,9 @@ export function ConfigUserDetail({ userId }: { userId: string }) {
   // Show only the boolean permission flags that are enabled (skip the array
   // fields librariesAccessible / itemTagsSelected, which aren't simple toggles).
   const perms = Object.entries(user.permissions ?? {}).filter(([, v]) => v === true)
+  const hsChips = isAdminAccountType(user.type)
+    ? []
+    : (hsPerms?.grants?.[user.id] ?? []).map((k) => hsPerms?.catalog[k]?.label ?? k)
   // Prefer real playback activity over ABS's websocket-only lastSeen stamp.
   const newestSess = sessPage === 0 ? sessions?.sessions[0] : undefined
   const lastActive = Math.max(
@@ -188,8 +202,15 @@ export function ConfigUserDetail({ userId }: { userId: string }) {
     setBusy(true)
     setFormError(null)
     try {
-      await updateUser(target, user.id, values)
+      const { hsPermissions, ...absValues } = values
+      await updateUser(target, user.id, absValues)
       qc.invalidateQueries({ queryKey: adminKeys.users(target.serverId) })
+      for (const [permission, granted] of Object.entries(hsPermissions ?? {})) {
+        await setHsPermission(target, user.id, permission, granted)
+      }
+      if (hsPermissions) {
+        qc.invalidateQueries({ queryKey: hsDuplicateKeys.permissions(target.serverId) })
+      }
       closeEdit()
       show('Permissions saved')
     } catch (e) {
@@ -273,7 +294,7 @@ export function ConfigUserDetail({ userId }: { userId: string }) {
         ))}
       </div>
 
-      {perms.length > 0 && (
+      {(perms.length > 0 || hsChips.length > 0) && (
         <>
           <div className="section-head">
             <Icon name="key" />
@@ -283,6 +304,11 @@ export function ConfigUserDetail({ userId }: { userId: string }) {
             {perms.map(([k]) => (
               <span className="chip" key={k}>
                 <Icon name="check" /> {k.replace(/^can/, '')}
+              </span>
+            ))}
+            {hsChips.map((label) => (
+              <span className="chip" key={`hs-${label}`}>
+                <Icon name="check" /> {label}
               </span>
             ))}
           </div>
