@@ -44,6 +44,10 @@ jobs:
       - name: Test
         run: npm test
 
+      # Applies any migrations/NNNN_*.sql that wrangler has not recorded in the
+      # database's d1_migrations table. Never change the tables by hand: anything
+      # applied outside this step must also be recorded there, or this step tries
+      # to re-run it and the deploy stops (it did from Nov 10 to Dec 4, 2026).
       - name: Apply D1 migrations
         run: npx wrangler d1 migrations apply hearthshelf-auth --remote
         env:
