@@ -9,12 +9,14 @@ import {
   type StartedLinkSignIn,
 } from '@/auth/linkSignIn'
 import { authBreadcrumb } from '@/lib/sentry'
+import { PhoneSignIn } from '@/components/auth/PhoneSignIn'
 import {
   AppleIcon,
   DiscordIcon,
   GoogleIcon,
   MailIcon,
   PasskeyIcon,
+  PhoneIcon,
 } from '@/components/auth/ProviderIcons'
 
 /**
@@ -28,6 +30,8 @@ import {
  *                it shows an approval page, and this screen waits for the
  *                approval (see auth/linkSignIn.ts). An older auth service
  *                without that flow gets a plain magic link instead.
+ *   - phone    - a QR code a signed-in phone scans and approves, for screens
+ *                where typing is a chore (car, TV); see PhoneSignIn.tsx
  *   - 2FA      - a TOTP step when the account has it switched on
  *
  * Magic link and email codes both depend on mail delivery, so they fail
@@ -38,7 +42,7 @@ import {
  * lands on the SAME HearthShelf account as before the identity-provider change,
  * because those identities were seeded against the original account ids.
  */
-type Step = 'choose' | 'email' | 'magic-sent' | 'link-wait' | 'otp' | 'two-factor'
+type Step = 'choose' | 'email' | 'magic-sent' | 'link-wait' | 'phone' | 'otp' | 'two-factor'
 
 /** Where a "sign in this device" request stands, as this screen sees it. */
 type LinkState = 'waiting' | 'approved' | 'denied' | 'elsewhere' | 'expired'
@@ -282,8 +286,20 @@ export function SignInForm({ redirectUrl = '/' }: { redirectUrl?: string }) {
             <MailIcon />
             <span>Use email instead</span>
           </button>
+          <button
+            className="auth-link auth-email-link"
+            onClick={() => setStep('phone')}
+            disabled={busy}
+          >
+            <PhoneIcon />
+            <span>Sign in with your phone</span>
+          </button>
           {errorBanner}
         </>
+      )}
+
+      {step === 'phone' && (
+        <PhoneSignIn returnUrl={absoluteReturnUrl} onBack={back('choose')} />
       )}
 
       {step === 'email' && (

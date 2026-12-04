@@ -43,6 +43,7 @@ import { AdminAppsPage } from '@/pages/admin/AdminAppsPage'
 import { AdminAuditPage } from '@/pages/admin/AdminAuditPage'
 import { SignInPage } from '@/pages/SignInPage'
 import { SignInApprovePage } from '@/pages/SignInApprovePage'
+import { LinkDevicePage } from '@/pages/LinkDevicePage'
 import { SignUpPage } from '@/pages/SignUpPage'
 import { ErrorPage } from '@/pages/ErrorPage'
 import { CarPlayerHarness } from '@/pages/dev/CarPlayerHarness'
@@ -88,6 +89,17 @@ export const router = createBrowserRouter([
   // Where an email sign-in link lands: approves a sign-in on the device that
   // asked for it. Ahead of the splat below, which would otherwise take it.
   { path: '/sign-in/approve', element: <SignInApprovePage /> },
+  // Where a "sign in with your phone" QR code points: a signed-in person
+  // approves the TV, car or computer showing the code. Needs a session but not
+  // the library shell, so it loads fast on a phone that just scanned.
+  {
+    path: '/link',
+    element: (
+      <RequireAuth>
+        <LinkDevicePage />
+      </RequireAuth>
+    ),
+  },
   { path: '/sign-in/*', element: <SignInPage /> },
   { path: '/sign-up/*', element: <SignUpPage /> },
 

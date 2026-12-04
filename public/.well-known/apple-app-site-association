@@ -6,7 +6,9 @@
         "appID": "HCU6KVPTDC.com.hearthshelf.mobile",
         "paths": [
           "/invite",
-          "/invite/*"
+          "/invite/*",
+          "/link",
+          "/link/*"
         ]
       }
     ]

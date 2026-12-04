@@ -94,3 +94,18 @@ export function MailIcon({ className }: IconProps) {
     </svg>
   )
 }
+
+export function PhoneIcon({ className }: IconProps) {
+  return (
+    <svg {...BOX} className={className}>
+      <path
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        d="M7 2.5h10a1.5 1.5 0 0 1 1.5 1.5v16a1.5 1.5 0 0 1-1.5 1.5H7A1.5 1.5 0 0 1 5.5 20V4A1.5 1.5 0 0 1 7 2.5zM11 18h2"
+      />
+    </svg>
+  )
+}
