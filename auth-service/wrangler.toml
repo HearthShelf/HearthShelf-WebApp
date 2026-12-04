@@ -53,7 +53,7 @@ APP_SCHEME = "hearthshelf"
 # the browser would never send the session cookie to the app.
 COOKIE_DOMAIN = ".hearthshelf.com"
 # From: address for OTP + magic-link mail.
-EMAIL_FROM = "no-reply@hearthshelf.com"
+EMAIL_FROM = "HearthShelf <no-reply@hearthshelf.com>"
 
 # Extra Google OAuth client ids accepted as an id-token AUDIENCE, comma
 # separated (Android, then iOS). Native sign-in uses the OS account picker,

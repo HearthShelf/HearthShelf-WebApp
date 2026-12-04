@@ -54,7 +54,7 @@ GRANT_TTL_SECONDS = "300"
 # Pairing code lifetime in seconds.
 PAIRING_TTL_SECONDS = "900"
 # Default From: address for outbound email sent via Resend.
-EMAIL_FROM = "no-reply@hearthshelf.com"
+EMAIL_FROM = "HearthShelf <no-reply@hearthshelf.com>"
 # Per-server monthly send cap for the hosted email relay (POST /email/send).
 # A generous free allowance; the paid tier later raises this per server. The box
 # can deliver e-reader books + test mail through us without its own SMTP.

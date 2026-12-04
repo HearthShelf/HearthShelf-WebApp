@@ -45,8 +45,11 @@ export interface SendEmailParams {
 export async function sendEmail(env: Env, params: SendEmailParams): Promise<SentEmail> {
   if (!env.RESEND_API_KEY) throw new EmailError(0, 'RESEND_API_KEY not configured')
 
-  const from = params.from ?? env.EMAIL_FROM
-  if (!from) throw new EmailError(0, 'EMAIL_FROM not configured')
+  const address = params.from ?? env.EMAIL_FROM
+  if (!address) throw new EmailError(0, 'EMAIL_FROM not configured')
+  // A bare address shows in inboxes as its local part ("no-reply"). Always send
+  // a display name, matching auth-service's sendMail.
+  const from = address.includes('<') ? address : `HearthShelf <${address}>`
 
   const res = await fetch(`${RESEND_API}/emails`, {
     method: 'POST',
