@@ -14,6 +14,8 @@ import { useSubscriptions, useUnfollow } from '@/hooks/useSubscriptions'
 import { fetchAudibleSeriesByAsin, fetchAudibleSeries, audibleKeys } from '@/api/absAudible'
 import { useActiveServer } from '@/hooks/useActiveServer'
 import { useIgnoredAsins, useIgnoreBook } from '@/hooks/useIgnoredBooks'
+import { SeriesRecommendations } from '@/components/requests/SeriesRecommendations'
+import { useSettingsStore } from '@/store/settingsStore'
 import { Icon } from '@/components/common/Icon'
 import { LoadingSpinner } from '@/components/common/LoadingSpinner'
 import { ErrorState } from '@/components/common/ErrorState'
@@ -324,6 +326,8 @@ export function UpcomingPage() {
   const { target } = useActiveServer()
   const ignoredAsins = useIgnoredAsins()
   const { ignore, busy: ignoreBusy } = useIgnoreBook()
+  const hideUndated = useSettingsStore((st) => st.upcomingHideUndated)
+  const setSetting = useSettingsStore((st) => st.set)
   const all = subs ?? []
   const series = all.filter((s) => s.kind === 'series')
   const books = all.filter((s) => s.kind === 'book')
@@ -388,7 +392,9 @@ export function UpcomingPage() {
   // The hero is the soonest release that actually has a date - an undated
   // follow can't fill a countdown, so it belongs in the list instead.
   const hero = releases.find((r) => releaseMs(r.dates) !== null)
-  const rest = releases.filter((r) => r !== hero)
+  // "Hide items with no date" drops the Date TBD rows; the hero is always dated.
+  const rest = releases.filter((r) => r !== hero && !(hideUndated && releaseMs(r.dates) === null))
+  const undatedCount = releases.filter((r) => releaseMs(r.dates) === null).length
 
   if (isLoading) return <LoadingSpinner />
   if (isError) {
@@ -412,8 +418,22 @@ export function UpcomingPage() {
           <p>The books you're waiting for, in the order they arrive.</p>
         </div>
         {all.length > 0 && (
-          <div className="up-following-count">
-            <b>{all.length}</b> book{all.length === 1 ? '' : 's'} &amp; series followed
+          <div className="up-heading-side">
+            <div className="up-following-count">
+              <b>{all.length}</b> book{all.length === 1 ? '' : 's'} &amp; series followed
+            </div>
+            {(undatedCount > 0 || hideUndated) && (
+              <button
+                type="button"
+                className={'pill' + (hideUndated ? ' on' : '')}
+                aria-pressed={hideUndated}
+                title="Leave out followed books that don't have a release date yet"
+                onClick={() => setSetting('upcomingHideUndated', !hideUndated)}
+              >
+                <Icon name={hideUndated ? 'visibility_off' : 'visibility'} /> Hide items with no
+                date
+              </button>
+            )}
           </div>
         )}
       </header>
@@ -529,6 +549,8 @@ export function UpcomingPage() {
           )}
         </>
       )}
+
+      <SeriesRecommendations />
 
       {dest && <UpcomingDestinationModal item={dest} onClose={() => setDest(null)} />}
     </div>

@@ -21,6 +21,7 @@ const EMAIL_TYPE_LABELS: Record<NotifyType, string> = {
   reply: 'reply',
   rating: 'finished-book rating',
   lateNote: 'heard-part comment',
+  seriesSuggest: 'series suggestion',
 }
 
 function notifyType(value: string | null): NotifyType | null {
@@ -223,6 +224,11 @@ export function NotificationSettings() {
           'When someone reacts to one of your club comments.',
         )}
         {typeRow('rating', 'Rate a finished book', 'Ask how it was when you finish a book.')}
+        {typeRow(
+          'seriesSuggest',
+          'Series suggestions',
+          'Offer to follow a series after you finish three of its books.',
+        )}
       </div>
 
       {release.enabled && (
