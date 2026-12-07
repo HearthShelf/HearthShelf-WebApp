@@ -8,7 +8,9 @@
           "/invite",
           "/invite/*",
           "/link",
-          "/link/*"
+          "/link/*",
+          "/share",
+          "/share/*"
         ]
       }
     ]

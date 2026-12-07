@@ -9,6 +9,8 @@
  *   POST /servers/:id/grant       mint a short-TTL grant (Clerk)
  *   DELETE /servers/:id           unlink (Clerk)
  *   POST /account/delete          purge all data + delete Clerk identity (Clerk)
+ *   POST /share                   create a book share link (auth)
+ *   GET  /share/:id               resolve a share link (PUBLIC)
  *   /mcp/*                        AI assistant connections (routes/mcp.ts)
  *   GET  /health                  liveness
  *
@@ -29,6 +31,7 @@ import { admin } from './routes/admin'
 import { accounts } from './routes/accounts'
 import { account } from './routes/account'
 import { apps } from './routes/apps'
+import { share } from './routes/share'
 import { mcp } from './routes/mcp'
 import { forwardLog } from './lib/logs'
 import { AuthUnavailableError } from './lib/betterAuth'
@@ -41,6 +44,13 @@ const app = new Hono<{ Bindings: Env }>()
 // before the pinned-origin gate below so these two paths get open CORS.
 app.use('/releases/*', cors({ origin: '*', allowMethods: ['GET', 'OPTIONS'] }))
 app.use('/stats/*', cors({ origin: '*', allowMethods: ['GET', 'OPTIONS'] }))
+// Resolving a share link must work from ANY origin: the recipient is usually a
+// stranger, and may be reading the link through their own self-hosted HearthShelf
+// on a domain we have never heard of. GET only - creating and revoking a link
+// still go through the pinned-origin gate below, since those need a session.
+// Must stay ABOVE that gate; moving it below silently breaks sharing everywhere
+// except app.hearthshelf.com. See routes/share.ts.
+app.use('/share/*', cors({ origin: '*', allowMethods: ['GET', 'OPTIONS'] }))
 
 // The SPA (app.hearthshelf.com) calls this API with the Clerk bearer token.
 // Allow only the configured app origin(s); never reflect arbitrary origins.
@@ -72,6 +82,7 @@ app.route('/', account)
 app.route('/', releases)
 app.route('/', telemetry)
 app.route('/', apps)
+app.route('/', share)
 app.route('/', mcp)
 
 app.notFound((c) => c.json({ error: 'not_found' }, 404))
