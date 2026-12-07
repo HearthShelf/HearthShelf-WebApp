@@ -165,7 +165,9 @@ export interface CleanShare {
  * Returns a reason string instead of throwing when the input cannot be used at
  * all, so the route can answer 400 with something a client can log.
  */
-export function cleanShareInput(input: CreateShareInput): { ok: true; value: CleanShare } | { ok: false; reason: string } {
+export function cleanShareInput(
+  input: CreateShareInput,
+): { ok: true; value: CleanShare } | { ok: false; reason: string } {
   const title = text(input.title, MAX_TITLE)
   if (!title) return { ok: false, reason: 'title_required' }
 
@@ -243,11 +245,7 @@ export async function createRateLimited(env: Env, userId: string): Promise<boole
 
 /** Insert a link. Retries on the astronomically unlikely id collision rather
  *  than failing the user's share. */
-export async function createShare(
-  env: Env,
-  userId: string,
-  value: CleanShare,
-): Promise<ShareRow> {
+export async function createShare(env: Env, userId: string, value: CleanShare): Promise<ShareRow> {
   for (let attempt = 0; attempt < 5; attempt++) {
     const id = shareId()
     const row: ShareRow = {

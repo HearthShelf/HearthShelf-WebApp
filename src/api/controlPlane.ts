@@ -599,3 +599,76 @@ export async function reviewApp(
     body: JSON.stringify({ action, ...(reason ? { reason } : {}) }),
   })
 }
+
+// ---------------------------------------------------------------------------
+// Share links
+// ---------------------------------------------------------------------------
+
+/** The bibliographic facts a share link carries. Mirrors the control plane's
+ *  public resolve response; see its docs/share-links.md. */
+export interface SharedBookResponse {
+  id: string
+  title: string
+  author: string | null
+  narrator: string | null
+  asin: string | null
+  series: string | null
+  coverUrl: string | null
+  duration: number | null
+  /** Seconds, or null for "the book" rather than "second 0". */
+  t: number | null
+  chapterTitle: string | null
+  expiresAt: number | null
+}
+
+export interface CreateShareInput {
+  title: string
+  author?: string | null
+  narrator?: string | null
+  asin?: string | null
+  series?: string | null
+  coverUrl?: string | null
+  duration?: number | null
+  /** Seconds. Omit for a link to the book rather than a moment in it. */
+  t?: number | null
+  chapterTitle?: string | null
+}
+
+/** Create a share link. Any signed-in user may: the link carries no audio and
+ *  no library listing, so it needs no privilege (unlike ABS's native share). */
+export async function createShareLink(
+  input: CreateShareInput,
+): Promise<{ id: string; url: string; share: SharedBookResponse }> {
+  return request('/share', { method: 'POST', body: JSON.stringify(input) })
+}
+
+/**
+ * Resolve a share link.
+ *
+ * Deliberately a bare `fetch`, NOT `request`: this endpoint is public, and the
+ * recipient of a shared link is usually signed out. Going through `request`
+ * would attach a token when one happened to exist and, worse, fire the
+ * session-expired handler on a 401 - signing someone out because they opened a
+ * friend's book link.
+ */
+export async function resolveShareLink(id: string): Promise<SharedBookResponse | null> {
+  const res = await fetch(`${CONTROL_PLANE_URL}/share/${encodeURIComponent(id)}`)
+  if (res.status === 404) return null
+  if (!res.ok) throw new ApiError(res.status, res.statusText)
+  return (await res.json()) as SharedBookResponse
+}
+
+/** The caller's own links, newest first. */
+export async function fetchMyShareLinks(): Promise<
+  Array<SharedBookResponse & { createdAt: number; url: string }>
+> {
+  const data = await request<{
+    shares: Array<SharedBookResponse & { createdAt: number; url: string }>
+  }>('/share')
+  return data.shares
+}
+
+/** Revoke a link you created. */
+export async function deleteShareLink(id: string): Promise<void> {
+  await request(`/share/${encodeURIComponent(id)}`, { method: 'DELETE' })
+}

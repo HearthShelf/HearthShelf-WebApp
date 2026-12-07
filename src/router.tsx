@@ -43,6 +43,7 @@ import { AdminAppsPage } from '@/pages/admin/AdminAppsPage'
 import { AdminAuditPage } from '@/pages/admin/AdminAuditPage'
 import { SignInPage } from '@/pages/SignInPage'
 import { SignInApprovePage } from '@/pages/SignInApprovePage'
+import { SharePage } from '@/pages/SharePage'
 import { LinkDevicePage } from '@/pages/LinkDevicePage'
 import { SignUpPage } from '@/pages/SignUpPage'
 import { ErrorPage } from '@/pages/ErrorPage'
@@ -100,6 +101,12 @@ export const router = createBrowserRouter([
       </RequireAuth>
     ),
   },
+  // A shared book link. PUBLIC on purpose - the recipient is usually a stranger
+  // who may not have an account at all, so this page renders signed-out and
+  // stands on its own. It must stay in this block, ahead of RequireAuth: putting
+  // it below would redirect every recipient to a sign-in form, which is exactly
+  // the experience sharing is meant to avoid. See pages/SharePage.tsx.
+  { path: '/share/:id', element: <SharePage /> },
   { path: '/sign-in/*', element: <SignInPage /> },
   { path: '/sign-up/*', element: <SignUpPage /> },
 

@@ -39,6 +39,7 @@ import { ClubSection } from '@/components/library/ClubSection'
 import { useDuplicateIndex } from '@/lib/duplicates'
 import { getHsDuplicates, hsDuplicateKeys } from '@/api/hsDuplicates'
 import { resolveKeeperId } from '@hearthshelf/core'
+import { ShareBookDialog } from '@/components/ShareBookDialog'
 
 type DetailTab = 'chapters' | 'tracks' | 'ebook' | 'files' | 'notes'
 
@@ -99,6 +100,7 @@ export function ItemDetailPage() {
   const [editingChapters, setEditingChapters] = useState(false)
   const [zoomCover, setZoomCover] = useState(false)
   const [showSessions, setShowSessions] = useState(false)
+  const [sharing, setSharing] = useState(false)
   const [showBookmarks, setShowBookmarks] = useState(false)
   const { bookmarks, removeBookmark } = useBookmarks(itemId ?? null)
 
@@ -485,6 +487,7 @@ export function ItemDetailPage() {
               </button>
             )}
             <Dropdown icon="more_horiz" label="">
+              <MItem icon="share" label="Share" onClick={() => setSharing(true)} />
               {!ebookOnly && (
                 <MItem
                   icon="reorder"
@@ -792,6 +795,22 @@ export function ItemDetailPage() {
           item={data}
           chapters={chapters}
           onClose={() => setEditing(false)}
+        />
+      )}
+      {sharing && (
+        <ShareBookDialog
+          book={{
+            title,
+            author,
+            narrator: data.narrator,
+            asin: data.asin,
+            series: data.series?.name ?? null,
+            coverUrl: coverFull,
+            duration,
+          }}
+          progressSec={listenPos}
+          chapters={chapters}
+          onClose={() => setSharing(false)}
         />
       )}
       {showSessions && (
