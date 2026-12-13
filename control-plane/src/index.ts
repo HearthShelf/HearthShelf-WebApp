@@ -35,6 +35,7 @@ import { share } from './routes/share'
 import { mcp } from './routes/mcp'
 import { forwardLog } from './lib/logs'
 import { AuthUnavailableError } from './lib/betterAuth'
+import { isTransientD1Error, withD1Retry } from './lib/d1Retry'
 
 const app = new Hono<{ Bindings: Env }>()
 
@@ -90,6 +91,13 @@ app.onError((err, c) => {
   if (err instanceof AuthUnavailableError) {
     return c.json({ error: 'auth_unavailable', detail: 'sign-in service unavailable' }, 503)
   }
+  // A database fault on Cloudflare's side that a retry usually clears (reads
+  // already retried once in d1Retry). Not a bug here: answer "try again" and keep
+  // it out of the error reports (HS-CONTROL-PLANE-1).
+  if (isTransientD1Error(err)) {
+    console.warn('[control-plane] transient database error:', err)
+    return c.json({ error: 'temporarily_unavailable', detail: 'database busy, try again' }, 503)
+  }
   console.error('[control-plane] error:', err)
   // Forward the CP's own unhandled errors to the central collector (best-effort).
   c.executionCtx?.waitUntil(
@@ -108,9 +116,13 @@ app.onError((err, c) => {
 // mobile from the mobile repo's tags) on a schedule so update prompts stay
 // current without any request having to pay for the GitHub round-trip. Trigger
 // configured in wrangler.toml ([triggers] crons).
-async function scheduled(_event: ScheduledController, env: Env, ctx: ExecutionContext) {
+async function scheduled(_event: ScheduledController, rawEnv: Env, ctx: ExecutionContext) {
+  const env = withD1Retry(rawEnv)
   ctx.waitUntil(refreshLatestRelease(env).then(() => undefined))
   ctx.waitUntil(refreshLatestMobileRelease(env).then(() => undefined))
 }
 
-export default { fetch: app.fetch, scheduled }
+export default {
+  fetch: (req: Request, env: Env, ctx: ExecutionContext) => app.fetch(req, withD1Retry(env), ctx),
+  scheduled,
+}
