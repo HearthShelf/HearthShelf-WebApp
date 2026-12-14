@@ -67,6 +67,9 @@ export async function mintGrant(
     iss: env.CP_ISSUER,
     sub: params.clerkUserId,
     aud: params.serverId,
+    // Explicit token type: boxes refuse anything typed other than 'grant' on the
+    // user-grant path, so an app introduction can never stand in for one.
+    typ: 'grant',
     email: params.email,
     email_verified: true,
     username: params.username,

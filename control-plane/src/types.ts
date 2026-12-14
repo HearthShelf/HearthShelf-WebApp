@@ -121,6 +121,8 @@ export interface GrantClaims {
   iss: string
   sub: string // clerk user id
   aud: string // target server_id
+  /** Token type; boxes accept only 'grant' (or untyped) as a user grant. */
+  typ: 'grant'
   email: string
   email_verified: true
   /** Clerk username; HS reconciles the ABS username to this. May be empty. */
