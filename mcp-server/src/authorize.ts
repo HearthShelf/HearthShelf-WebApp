@@ -39,22 +39,44 @@ function esc(s: string): string {
 }
 
 /**
- * Round-trip the OAuth request through the sign-in bounce without server-side
- * state: we base64url the parsed AuthRequest and carry it as a query param.
- * It is not secret (the client sent it) and it is re-validated on the way back
- * by OAuthProvider itself, so there is nothing here worth tampering with.
+ * Server-side state for the sign-in bounce and the consent screen.
+ *
+ * The parsed AuthRequest is stored here at /authorize and only its random id
+ * travels through the SPA, so nobody can hand /callback or /approve an
+ * authorization request (client id, redirect URI, scopes) that did not come
+ * through OAuthProvider's own parsing. The consent screen likewise carries a
+ * one-time consent id instead of the user's session token, so /approve can only
+ * complete a grant the user actually saw, and the token never sits in HTML.
+ * Prefixed keys share OAUTH_KV with the OAuth library without colliding.
  */
-function encodeState(req: AuthRequest): string {
-  const json = JSON.stringify(req)
-  const b64 = btoa(String.fromCharCode(...new TextEncoder().encode(json)))
-  return b64.replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '')
+const AUTHREQ_PREFIX = 'hs-authreq:'
+const CONSENT_PREFIX = 'hs-consent:'
+const AUTHREQ_TTL_S = 900
+const CONSENT_TTL_S = 600
+
+interface ConsentRecord {
+  reqId: string
+  sessionToken: string
 }
 
-function decodeState(state: string): AuthRequest {
-  const b64 = state.replace(/-/g, '+').replace(/_/g, '/')
-  const bin = atob(b64)
-  const bytes = Uint8Array.from(bin, (ch) => ch.charCodeAt(0))
-  return JSON.parse(new TextDecoder().decode(bytes)) as AuthRequest
+async function saveAuthRequest(env: Env, req: AuthRequest): Promise<string> {
+  const id = crypto.randomUUID()
+  await env.OAUTH_KV.put(AUTHREQ_PREFIX + id, JSON.stringify(req), { expirationTtl: AUTHREQ_TTL_S })
+  return id
+}
+
+async function loadAuthRequest(env: Env, id: string): Promise<AuthRequest | null> {
+  if (!/^[0-9a-f-]{36}$/.test(id)) return null
+  const raw = await env.OAUTH_KV.get(AUTHREQ_PREFIX + id)
+  return raw ? (JSON.parse(raw) as AuthRequest) : null
+}
+
+/** Pages served here must never be framed (clickjacking the Connect button). */
+function noFrame(c: { header: (k: string, v: string) => void }): void {
+  c.header('X-Frame-Options', 'DENY')
+  c.header('Content-Security-Policy', "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'")
+  c.header('Referrer-Policy', 'no-referrer')
+  c.header('Cache-Control', 'no-store')
 }
 
 /**
@@ -76,9 +98,10 @@ authorizeApp.get('/authorize', async (c) => {
   if (!client) return c.text('invalid_client', 400)
 
   // Hand off to the SPA for sign-in. It returns the user here with a
-  // session token. `mcp_state` carries the OAuth request across the bounce.
+  // session token. `mcp_state` is the id of the stored OAuth request.
+  const reqId = await saveAuthRequest(c.env, authReq)
   const handoff = new URL('/connect-ai', c.env.APP_ORIGIN)
-  handoff.searchParams.set('mcp_state', encodeState(authReq))
+  handoff.searchParams.set('mcp_state', reqId)
   handoff.searchParams.set('mcp_callback', `${c.env.MCP_ISSUER}/callback`)
   handoff.searchParams.set('client_name', client.clientName || 'An AI client')
   return c.redirect(handoff.toString(), 302)
@@ -90,16 +113,12 @@ authorizeApp.get('/authorize', async (c) => {
  */
 authorizeApp.post('/callback', async (c) => {
   const form = await c.req.formData()
-  const stateRaw = String(form.get('mcp_state') ?? '')
+  const reqId = String(form.get('mcp_state') ?? '')
   const sessionToken = String(form.get('session_token') ?? '')
-  if (!stateRaw || !sessionToken) return c.text('missing_state_or_token', 400)
+  if (!reqId || !sessionToken) return c.text('missing_state_or_token', 400)
 
-  let authReq: AuthRequest
-  try {
-    authReq = decodeState(stateRaw)
-  } catch {
-    return c.text('bad_state', 400)
-  }
+  const authReq = await loadAuthRequest(c.env, reqId)
+  if (!authReq) return c.text('This connection request expired. Start again from your AI client.', 400)
 
   let identity
   try {
@@ -122,13 +141,19 @@ authorizeApp.post('/callback', async (c) => {
     }
   })()
 
+  const consentId = crypto.randomUUID()
+  const record: ConsentRecord = { reqId, sessionToken }
+  await c.env.OAUTH_KV.put(CONSENT_PREFIX + consentId, JSON.stringify(record), {
+    expirationTtl: CONSENT_TTL_S,
+  })
+
+  noFrame(c)
   return c.html(
     consentPage({
       clientName,
       redirectHost,
       email: identity.email,
-      state: stateRaw,
-      sessionToken,
+      consentId,
     }),
   )
 })
@@ -137,20 +162,27 @@ authorizeApp.post('/callback', async (c) => {
  * POST /approve - the user pressed Connect. Seal the identity into the grant.
  */
 authorizeApp.post('/approve', async (c) => {
+  // The Connect button is a same-origin form. Browsers that send Fetch
+  // Metadata tell us when a POST came from anywhere else; refuse those.
+  const site = c.req.header('Sec-Fetch-Site')
+  if (site && site !== 'same-origin') return c.text('forbidden', 403)
+
   const form = await c.req.formData()
-  const stateRaw = String(form.get('mcp_state') ?? '')
-  const sessionToken = String(form.get('session_token') ?? '')
-  if (!stateRaw || !sessionToken) return c.text('missing_state_or_token', 400)
+  const consentId = String(form.get('consent_id') ?? '')
+  if (!/^[0-9a-f-]{36}$/.test(consentId)) return c.text('missing_consent', 400)
 
-  let authReq: AuthRequest
-  try {
-    authReq = decodeState(stateRaw)
-  } catch {
-    return c.text('bad_state', 400)
-  }
+  // One-time: read and drop, so a consent page can only ever approve once.
+  const key = CONSENT_PREFIX + consentId
+  const raw = await c.env.OAUTH_KV.get(key)
+  if (!raw) return c.text('This connection request expired. Start again from your AI client.', 400)
+  await c.env.OAUTH_KV.delete(key)
+  const { reqId, sessionToken } = JSON.parse(raw) as ConsentRecord
 
-  // Re-verify rather than trusting the hidden field: this POST is a separate
-  // request and the token in it is user-supplied like any other input.
+  const authReq = await loadAuthRequest(c.env, reqId)
+  if (!authReq) return c.text('This connection request expired. Start again from your AI client.', 400)
+  await c.env.OAUTH_KV.delete(AUTHREQ_PREFIX + reqId)
+
+  // Re-verify: the session may have ended while the consent page was open.
   let identity
   try {
     identity = await verifyIdentity(c.env, sessionToken)
@@ -201,8 +233,7 @@ function consentPage(v: {
   clientName: string
   redirectHost: string
   email: string
-  state: string
-  sessionToken: string
+  consentId: string
 }): string {
   return `<!doctype html>
 <html lang="en">
@@ -265,8 +296,7 @@ function consentPage(v: {
     it cannot play audio or see your password.</p>
 
     <form method="POST" action="/approve">
-      <input type="hidden" name="mcp_state" value="${esc(v.state)}">
-      <input type="hidden" name="session_token" value="${esc(v.sessionToken)}">
+      <input type="hidden" name="consent_id" value="${esc(v.consentId)}">
       <button type="submit">Connect</button>
     </form>
   </div>

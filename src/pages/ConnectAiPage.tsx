@@ -23,7 +23,7 @@ import { MCP_ORIGIN } from '@/lib/config'
  * MCP Worker requires the verified-email and username claims that the default
  * session token does not carry.
  *
- * The callback URL is validated against the known MCP origin before we post to
+ * The callback URL must be exactly the MCP Worker's /callback before we post to
  * it - it arrives as a query param, so treating it as trusted would let any
  * link harvest a session token.
  */
@@ -39,11 +39,19 @@ export function ConnectAiPage() {
   const callback = params.get('mcp_callback') ?? ''
   const clientName = params.get('client_name') || 'An AI client'
 
-  // Only ever post to the MCP Worker itself.
+  // Only ever post to the MCP Worker's /callback - not just its origin. The
+  // Worker has other POST routes (/approve), and posting the session there
+  // would skip the consent screen.
   const callbackOk = (() => {
     if (!callback) return false
     try {
-      return new URL(callback).origin === new URL(MCP_ORIGIN).origin
+      const u = new URL(callback)
+      return (
+        u.origin === new URL(MCP_ORIGIN).origin &&
+        u.pathname === '/callback' &&
+        !u.search &&
+        !u.hash
+      )
     } catch {
       return false
     }
