@@ -6,13 +6,14 @@
  * broker, which lives OUTSIDE Cloudflare on the public internet. Keeping that
  * surface out of the control-plane isolate means a flaw here can't reach the
  * control plane's signing key, Clerk secret, or its database. This Worker holds
- * exactly one binding (LOGS_DB) and one secret (LOG_INGEST_TOKEN).
+ * exactly one binding (LOGS_DB) and two secrets: LOG_INGEST_TOKEN (the VPS
+ * broker's, ingest only) and LOG_INTERNAL_TOKEN (the control plane's).
  *
  * Routes:
  *   POST /ingest/vps   public, Bearer LOG_INGEST_TOKEN - the VPS broker. source
  *                      is FORCED to 'vps' (a token holder cannot forge cp/box).
  *   POST /ingest       internal, called by the control plane over a SERVICE
- *                      BINDING with the x-cp-forward header. Accepts cp/box logs
+ *                      BINDING with x-cp-forward = LOG_INTERNAL_TOKEN. Accepts cp/box logs
  *                      the CP already authenticated upstream.
  *   GET  /logs         internal (same x-cp-forward gate) - the CP admin route
  *                      proxies here to serve the admin viewer. Read-only.
@@ -160,14 +161,19 @@ export default app
 
 /**
  * Internal calls (from the control plane over the service binding) carry the
- * x-cp-forward header equal to LOG_INGEST_TOKEN. We reuse the one secret: the CP
- * is configured with it, and only Workers we bind can reach this without it being
- * a public bearer. A request lacking the header is rejected even if it reached
- * the public hostname.
+ * x-cp-forward header equal to LOG_INTERNAL_TOKEN - a secret SEPARATE from the
+ * VPS broker's LOG_INGEST_TOKEN. The broker sits on the public internet, so its
+ * token must only ever reach /ingest/vps; sharing it here would let anyone who
+ * lifts it off that box read, forge and delete every fleet log. With
+ * LOG_INTERNAL_TOKEN unset (or set to the ingest value) the internal routes are
+ * closed.
  */
 function internalOk(c: { req: { header: (k: string) => string | undefined }; env: Env }): boolean {
   const tok = c.req.header('x-cp-forward')
-  return !!tok && !!c.env.LOG_INGEST_TOKEN && timingSafeEq(tok, c.env.LOG_INGEST_TOKEN)
+  const internal = c.env.LOG_INTERNAL_TOKEN
+  if (!tok || !internal || internal.length < 32) return false
+  if (c.env.LOG_INGEST_TOKEN && timingSafeEq(internal, c.env.LOG_INGEST_TOKEN)) return false
+  return timingSafeEq(tok, internal)
 }
 
 async function store(env: Env, rec: IncomingLog, ip: string | null): Promise<void> {

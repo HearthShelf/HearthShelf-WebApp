@@ -27,7 +27,7 @@ migrations_dir = "migrations"
 # its own + boxes' warn/error logs to it and proxies the admin viewer's reads
 # through it - so the CP NEVER binds the logs DB directly (only the collector
 # does). Worker-to-Worker, no public hop. The forward/read calls carry the
-# x-cp-forward header = LOG_INGEST_TOKEN (the collector's internal gate).
+# x-cp-forward header = LOG_INTERNAL_TOKEN (the collector's internal gate).
 [[services]]
 binding = "LOG_COLLECTOR"
 service = "hearthshelf-log-collector"
@@ -88,6 +88,7 @@ CERT_GRANT_TTL_SECONDS = "300"
 #   CP_SIGNING_JWK   - the control plane's PRIVATE signing key (JSON JWK, EdDSA)
 #   CLERK_SECRET_KEY - Clerk backend key (sk_...), for creating invitations
 #   RESEND_API_KEY   - Resend key (re_...), for sending email from hearthshelf.com
-#   LOG_INGEST_TOKEN - shared token for the log-collector's internal routes (the
-#                      x-cp-forward header); same value as the collector secret
+#   LOG_INTERNAL_TOKEN - token for the log-collector's internal routes (the
+#                      x-cp-forward header); same value as the collector's
+#                      LOG_INTERNAL_TOKEN, never the VPS broker's ingest token
 # The matching public key is derived and served at /.well-known/jwks.json.

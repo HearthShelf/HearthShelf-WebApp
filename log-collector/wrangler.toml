@@ -38,5 +38,8 @@ LOG_MIN_SEVERITY = "warn"
 LOG_RETENTION_DAYS = "30"
 
 # Secrets (set via `wrangler secret put <NAME>`), never committed:
-#   LOG_INGEST_TOKEN - bearer token the VPS broker presents on POST /ingest/vps.
-#                      This is the ONLY credential this Worker holds.
+#   LOG_INGEST_TOKEN   - bearer token the VPS broker presents on POST /ingest/vps.
+#                        It grants nothing else.
+#   LOG_INTERNAL_TOKEN - x-cp-forward value for /ingest, /logs and the deletes
+#                        (32+ chars, different from LOG_INGEST_TOKEN). Leave unset
+#                        to keep those routes closed.

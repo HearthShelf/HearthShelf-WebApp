@@ -70,8 +70,8 @@ export interface Env {
   RESEND_API_KEY: string
   /** Shared internal token gating the log-collector's /ingest and /logs routes;
    *  sent as the x-cp-forward header. Same value as the collector's
-   *  LOG_INGEST_TOKEN. Optional - log forwarding/reads no-op when unset. */
-  LOG_INGEST_TOKEN?: string
+   *  LOG_INTERNAL_TOKEN (never the VPS broker's LOG_INGEST_TOKEN). Optional - log forwarding/reads no-op when unset. */
+  LOG_INTERNAL_TOKEN?: string
   /** Optional GitHub token (classic or fine-grained, public-repo read is enough)
    *  to lift the 60/hr unauthenticated rate limit on the Releases API poll. The
    *  release cache works without it; a token just avoids throttling. */

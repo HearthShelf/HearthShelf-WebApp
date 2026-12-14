@@ -12,6 +12,9 @@ export interface Env {
   // secrets (wrangler secret put)
   /** Bearer token the VPS broker presents on POST /ingest/vps. Only credential. */
   LOG_INGEST_TOKEN: string
+  /** x-cp-forward value for the internal routes. Must differ from
+   *  LOG_INGEST_TOKEN; unset closes the internal routes. */
+  LOG_INTERNAL_TOKEN?: string
 }
 
 /** Allowed sources. Kept small + explicit; the ingest layer rejects others.
