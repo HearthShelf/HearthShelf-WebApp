@@ -9,12 +9,15 @@
  * credential - only its existing server_secret. We force the From: to our own
  * verified domain (the box doesn't get to spoof a sender), meter every send per
  * server in D1, and enforce a generous soft cap so one box can't burn the shared
- * Resend quota. Eligibility = being paired (a valid server_secret); unpaired
- * self-hosters keep using their own SMTP.
+ * Resend quota. Eligibility = being paired: a valid server_secret AND at least
+ * one signed-in HearthShelf account linked to the server. /pairing/start hands a
+ * secret to anyone who asks (a box has no identity before its owner redeems the
+ * code), so the secret alone would let an anonymous caller send branded mail.
+ * Unpaired self-hosters keep using their own SMTP.
  */
 import { Hono } from 'hono'
 import type { Env } from '../types'
-import { getServer, emailSentThisWindow, incrementEmailSent } from '../lib/db'
+import { getServer, emailSentThisWindow, incrementEmailSent, countLinksForServer } from '../lib/db'
 import { sendEmail, EmailError, type EmailAttachment } from '../lib/email'
 import { sha256Hex, timingSafeEqual } from '../lib/ids'
 
@@ -78,6 +81,10 @@ email.post('/email/send', async (c) => {
   const presented = await sha256Hex(secret)
   if (!timingSafeEqual(presented, server.server_secret_hash)) {
     return c.json({ error: 'bad_server_secret' }, 401)
+  }
+  // A registered-but-never-redeemed server has no account behind it.
+  if ((await countLinksForServer(c.env, serverId)) === 0) {
+    return c.json({ error: 'not_paired', detail: 'finish pairing this server to use the email relay' }, 403)
   }
 
   const to = normalizeRecipient(body.to)
