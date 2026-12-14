@@ -27,7 +27,7 @@
  * migrated account.
  */
 import { betterAuth } from 'better-auth'
-import { createAuthMiddleware } from 'better-auth/api'
+import { APIError, createAuthMiddleware, getSessionFromCtx } from 'better-auth/api'
 import { D1Dialect } from 'kysely-d1'
 import { bearer, emailOTP, magicLink, multiSession, twoFactor, username } from 'better-auth/plugins'
 import { passkey } from '@better-auth/passkey'
@@ -154,6 +154,8 @@ export interface MagicLinkCapture {
 }
 
 export async function createAuth(env: Env, options: { captureMagicLink?: MagicLinkCapture } = {}) {
+  // Set by the before hook for /delete-user*, read by deleteUser.beforeDelete.
+  let deletingSessionToken: string | undefined
   // Minted per request from the .p8 when no pre-signed secret is set, so there
   // is no six-month rotation to remember. See ./appleSecret.ts.
   const appleClientSecret = await getAppleClientSecret(env)
@@ -265,6 +267,31 @@ export async function createAuth(env: Env, options: { captureMagicLink?: MagicLi
           // any desktop browser (it 302s to a scheme the browser cannot follow,
           // so the page silently never loads). Rewrite it to the web app.
           await mail(user.email, templates.deleteAccount(webSafeCallback(url, appOrigin)))
+        },
+        // The control plane holds things that outlive a session on their own:
+        // AI connector (MCP) credentials, server links, remembered device
+        // handles. Purge them BEFORE the identity goes, using the user's own
+        // session (the control plane has no admin path into this service), so
+        // deleting the identity can never leave them usable. Fails closed: if
+        // the purge does not succeed, the account is not deleted and the user
+        // can retry.
+        beforeDelete: async () => {
+          const token = deletingSessionToken
+          if (!token || !env.CONTROL_PLANE_URL) {
+            throw new APIError('SERVICE_UNAVAILABLE', { message: 'account_purge_unavailable' })
+          }
+          const res = await fetch(`${env.CONTROL_PLANE_URL.replace(/\/$/, '')}/account/delete`, {
+            method: 'POST',
+            headers: { Authorization: `Bearer ${token}` },
+          }).catch(() => null)
+          if (!res?.ok) {
+            await reportError(env, {
+              severity: 'error',
+              event: 'account_purge_failed',
+              message: `control plane purge returned ${res?.status ?? 'no response'}`,
+            }).catch(() => {})
+            throw new APIError('SERVICE_UNAVAILABLE', { message: 'account_purge_failed' })
+          }
         },
         // Runs once the account is actually gone. Best-effort: the identity is
         // already deleted by this point, so a failure here must not turn a
@@ -380,6 +407,14 @@ export async function createAuth(env: Env, options: { captureMagicLink?: MagicLi
     // freshly signed-in user saw an empty server list and "not signed in".
     // The value is the signed cookie the bearer plugin already accepts.
     hooks: {
+      // Deleting an account (both the request and the email-confirmed
+      // callback) needs the caller's session token in beforeDelete, which only
+      // receives the user. Capture it here.
+      before: createAuthMiddleware(async (ctx) => {
+        if (!ctx.path.startsWith('/delete-user')) return
+        const current = await getSessionFromCtx(ctx).catch(() => null)
+        deletingSessionToken = current?.session.token
+      }),
       after: createAuthMiddleware(async (ctx) => {
         if (ctx.path !== '/get-session') return
         const name = ctx.context.authCookies.sessionToken.name
