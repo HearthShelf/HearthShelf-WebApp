@@ -359,28 +359,6 @@ export async function rememberCurrentUser(opts?: {
   })
 }
 
-interface SwitchTicketResponse {
-  ticket: string
-  expires_in: number
-}
-
-/**
- * Mint a single-use Clerk sign-in ticket for a remembered handle. Throws
- * ApiError on failure - callers should special-case:
- *   403 pin_required  -> wrong/missing PIN (body carries attempts_left)
- *   410 locked_out    -> too many wrong PINs; handle deleted, force re-login
- *   404 unknown_handle-> revoked/expired; prune from the roster
- */
-export async function requestSwitchTicket(
-  handle: string,
-  pin?: string,
-): Promise<SwitchTicketResponse> {
-  return request<SwitchTicketResponse>('/accounts/switch-token', {
-    method: 'POST',
-    body: JSON.stringify({ handle, pin }),
-  })
-}
-
 /**
  * Forget a remembered account on this device (server-side revoke). If the
  * handle has a PIN, it must be passed unless `confirmForgot` is set - which is

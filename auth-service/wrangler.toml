@@ -50,6 +50,9 @@ PASSKEY_RP_NAME = "HearthShelf"
 APP_SCHEME = "hearthshelf"
 # From: address for OTP + magic-link mail.
 EMAIL_FROM = "HearthShelf <no-reply@hearthshelf.com>"
+# Control plane origin. The shared-device account switch asks it to check a
+# remembered account's PIN before minting a session for that account.
+CONTROL_PLANE_URL = "https://api.hearthshelf.com"
 
 # Extra Google OAuth client ids accepted as an id-token AUDIENCE, comma
 # separated (Android, then iOS). Native sign-in uses the OS account picker,

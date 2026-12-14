@@ -8,14 +8,13 @@
  * the target account server-side, redeem it, and replace the one session we
  * were allowed to hold.
  *
- * ONE DELIBERATE WEAKENING. A PIN on a remembered account used to be enforced
- * by the SERVER, because minting that ticket was a call the server could refuse.
- * Now the sessions are already in the browser, so the PIN is a local gate: it
- * still stops a family member tapping into the wrong account, but it is not a
- * defence against someone holding the device with a debugger open. The PIN is
- * still verified against the control plane so a wrong one fails honestly and
- * lockouts still work - what changed is that passing it is no longer what
- * *produces* the session.
+ * PIN-protected accounts are the exception. Their session is NOT kept in the
+ * browser while someone else is using it: leaving one revokes its session, so
+ * nobody at the keyboard can list the device's sessions and step into it. Coming
+ * back goes through the auth service (POST /hs/account-switch), which asks the
+ * control plane to check the PIN (it owns the attempt counter and lockout) and
+ * only then mints a fresh session, through a one-time sign-in link the browser
+ * follows. So the PIN is enforced by the server, not just by this screen.
  *
  * Every path keeps the "log in with password" escape hatch that drops the
  * session and forces a fresh sign-in.
@@ -24,7 +23,6 @@ import { useCallback, useEffect, useState } from 'react'
 import { authClient } from './client'
 import { useAuth } from './useAuth'
 import {
-  requestSwitchTicket,
   forgetRemembered,
   rememberCurrentUser,
   ApiError,
@@ -32,7 +30,9 @@ import {
 import { useRememberedAccounts, type RememberedAccount } from '@/store/rememberedAccounts'
 
 export type SwitchOutcome =
-  | { ok: true }
+  /** `redirectTo`: where to send the browser next (a one-time sign-in link for
+   *  a PIN-protected account); otherwise reload the app root. */
+  | { ok: true; redirectTo?: string }
   | {
       ok: false
       reason: 'pin' | 'locked_out' | 'gone' | 'error' | 'needs_sign_in'
@@ -50,6 +50,30 @@ export interface DeviceSession {
 type ListedSession = {
   session: { token: string }
   user: { id: string; name?: string; username?: string; email?: string; image?: string | null }
+}
+
+const AUTH_SERVICE_URL =
+  (import.meta.env.VITE_AUTH_SERVICE_URL as string | undefined) ?? 'https://auth.hearthshelf.com'
+
+/**
+ * Ask the auth service to switch into a PIN-protected account. Answers the
+ * one-time sign-in URL to follow, or throws ApiError with the control plane's
+ * verdict (403 wrong PIN, 410 locked out, 404 unknown handle).
+ */
+async function requestPinSwitch(handle: string, pin: string | undefined): Promise<string> {
+  const res = await fetch(`${AUTH_SERVICE_URL}/hs/account-switch`, {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ handle, pin, callbackURL: `${window.location.origin}/` }),
+  })
+  const body = (await res.json().catch(() => ({}))) as {
+    url?: string
+    error?: string
+    attempts_left?: number
+  }
+  if (!res.ok || !body.url) throw new ApiError(res.status, body.error ?? 'switch_failed')
+  return body.url
 }
 
 async function listSessions(): Promise<ListedSession[]> {
@@ -142,6 +166,25 @@ export function useAccountSwitch() {
   }, [user, accounts, remember])
 
   /**
+   * The session token of the signed-in account when it is PIN-protected on this
+   * device, else null. Such a session must not stay in the browser once we
+   * leave it, or anyone here could step back in without the PIN.
+   */
+  const currentLockedToken = useCallback(async (): Promise<string | null> => {
+    if (!user) return null
+    const entry = useRememberedAccounts.getState().accounts.find((a) => a.userId === user.id)
+    if (!entry?.hasPin) return null
+    const match = (await listSessions()).find((s) => s.user?.id === user.id)
+    return match?.session.token ?? null
+  }, [user])
+
+  /** Revoke the current session if it is PIN-protected (see currentLockedToken). */
+  const dropCurrentIfLocked = useCallback(async () => {
+    const token = await currentLockedToken()
+    if (token) await authClient.multiSession.revoke({ sessionToken: token }).catch(() => {})
+  }, [currentLockedToken])
+
+  /**
    * Swap into a remembered account. If it has a PIN, pass the entered `pin`.
    *
    * Returns a discriminated outcome so the UI can react: re-prompt on 'pin',
@@ -155,12 +198,12 @@ export function useAccountSwitch() {
     async (account: RememberedAccount, pin?: string): Promise<SwitchOutcome> => {
       if (!isLoaded) return { ok: false, reason: 'error' }
 
-      // Still ask the control plane first when a PIN is set: it owns the
-      // attempt counter and the lockout, so a wrong PIN must fail there rather
-      // than in a local comparison we could not rate-limit.
+      // A PIN-protected account has no session in this browser (it was dropped
+      // when we left it), so the server checks the PIN and mints a new one.
       if (account.hasPin) {
+        let url: string
         try {
-          await requestSwitchTicket(account.handle, pin)
+          url = await requestPinSwitch(account.handle, pin)
         } catch (e) {
           if (e instanceof ApiError) {
             if (e.status === 403) return { ok: false, reason: 'pin', message: e.message }
@@ -175,6 +218,9 @@ export function useAccountSwitch() {
           }
           return { ok: false, reason: 'error', message: (e as Error).message }
         }
+        await rememberCurrent()
+        await dropCurrentIfLocked()
+        return { ok: true, redirectTo: url }
       }
 
       try {
@@ -182,15 +228,17 @@ export function useAccountSwitch() {
         if (!match) return { ok: false, reason: 'needs_sign_in' }
 
         await rememberCurrent()
+        const leaving = await currentLockedToken()
 
         const res = await authClient.multiSession.setActive({ sessionToken: match.session.token })
         if (res?.error) return { ok: false, reason: 'error', message: res.error.message }
+        if (leaving) await authClient.multiSession.revoke({ sessionToken: leaving }).catch(() => {})
         return { ok: true }
       } catch (e) {
         return { ok: false, reason: 'error', message: (e as Error).message }
       }
     },
-    [isLoaded, forget, rememberCurrent],
+    [isLoaded, forget, rememberCurrent, currentLockedToken, dropCurrentIfLocked],
   )
 
   /**
@@ -215,8 +263,9 @@ export function useAccountSwitch() {
    */
   const signInAnotherUser = useCallback(async () => {
     await rememberCurrent()
+    await dropCurrentIfLocked()
     window.location.href = '/sign-in'
-  }, [rememberCurrent])
+  }, [rememberCurrent, dropCurrentIfLocked])
 
   /** Forget a remembered account (server revoke + local prune + drop its session). */
   const forgetAccount = useCallback(

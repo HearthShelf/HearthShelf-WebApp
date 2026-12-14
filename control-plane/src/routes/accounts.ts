@@ -1,20 +1,20 @@
 /**
  * Device-local account switcher (see ../../docs/account-switcher-plan.md).
  *
- * Clerk multi-session is paid, so the browser holds one live session. To swap
- * between accounts on a shared screen without storing passwords, each remembered
- * account gets an opaque device handle. On a swap the SPA presents the handle
- * (as the currently-signed-in user) and we mint a fresh single-use Clerk sign-in
- * token for the mapped account, which the browser redeems via the ticket flow.
+ * Each remembered account gets an opaque device handle, optionally with a PIN.
+ * Accounts without a PIN keep a live session in the browser and switch locally.
+ * A PIN-protected account's session is dropped when the browser leaves it, so
+ * switching back goes through the auth service, which asks switch-token below
+ * to check the PIN before it mints a new session.
  *
- * Routes (all Clerk-authenticated):
+ * Routes (all require a signed-in caller):
  *   POST   /accounts/remember              remember the CURRENT user on this device
- *   POST   /accounts/switch-token          mint a sign-in ticket for a handle
+ *   POST   /accounts/switch-token          check a handle's PIN, answer its user id
  *   GET    /accounts/remembered            refresh label/avatar/pin snapshots
  *   DELETE /accounts/remembered/:handle    forget an account on this device
  *
  * The handle authorizes REQUESTING a switch, not being signed in; every mint
- * goes through Clerk and handles are revocable + short-lived.
+ * is checked here and handles are revocable + short-lived.
  *
  * PIN scope: a PIN lives on the device_handles ROW, i.e. it is per remembered
  * device, not per Clerk account. The same person remembering their account on
@@ -39,14 +39,11 @@ import {
   type DeviceHandleRow,
 } from '../lib/db'
 import { serverSecret, hashPin, verifyPin, now } from '../lib/ids'
-import { createSignInToken, ClerkApiError } from '../lib/clerkApi'
 
 export const accounts = new Hono<{ Bindings: Env }>()
 
 /** How long a remembered handle stays valid without use (ms). 30 days. */
 const HANDLE_TTL_MS = 30 * 24 * 60 * 60 * 1000
-/** Sign-in ticket TTL (seconds) - redeemed immediately, so keep it tight. */
-const TICKET_TTL_SEC = 60
 /** Wrong-PIN attempts before the handle is forgotten and a full re-login is
  *  forced. Bounds brute-force of the 4-digit (10k) PIN space. */
 const MAX_PIN_ATTEMPTS = 10
@@ -143,10 +140,11 @@ accounts.post('/accounts/remember', async (c) => {
 })
 
 /**
- * Mint a single-use Clerk sign-in ticket for a remembered handle. The caller
- * must be signed in as SOMEONE (anti-abuse: a ticket is only mintable from an
- * authenticated browser). If the handle has a PIN, the PIN is re-checked here -
- * the client gate is never trusted alone.
+ * Authorize a switch into a remembered handle. The caller must be signed in as
+ * SOMEONE. If the handle has a PIN, the PIN is checked here (with the shared
+ * lockout). On success this answers with the target user id, which the auth
+ * service (the only caller that can turn it into a session) uses to mint the
+ * new session - see auth-service/src/accountSwitchRoutes.ts.
  */
 accounts.post('/accounts/switch-token', async (c) => {
   const user = await requireUser(c)
@@ -170,22 +168,8 @@ accounts.post('/accounts/switch-token', async (c) => {
     return c.json({ error: 'pin_required', attempts_left: pinCheck.attemptsLeft }, 403)
   }
 
-  let ticket: string
-  try {
-    const t = await createSignInToken(c.env, {
-      userId: row.clerk_user_id,
-      expiresInSeconds: TICKET_TTL_SEC,
-    })
-    ticket = t.token
-  } catch (err) {
-    if (err instanceof ClerkApiError) {
-      return c.json({ error: 'mint_failed', detail: err.message }, 502)
-    }
-    throw err
-  }
-
   await touchDeviceHandle(c.env, handle)
-  return c.json({ ticket, expires_in: TICKET_TTL_SEC })
+  return c.json({ user_id: row.clerk_user_id })
 })
 
 /**

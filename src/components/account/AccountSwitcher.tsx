@@ -65,7 +65,7 @@ export function AccountSwitcher({ onDone, onNavigate, showAdmin }: Props) {
         const res = await switchTo(account, pin)
         if (res.ok) {
           // Session replaced; a full reload lands cleanly as the new user.
-          window.location.assign('/')
+          window.location.assign(res.redirectTo ?? '/')
           return true
         }
         if (res.reason === 'pin') {

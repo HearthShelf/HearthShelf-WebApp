@@ -108,7 +108,7 @@ function MobileDrawer({
   const doSwitch = async (account: RememberedAccount, pin?: string): Promise<boolean> => {
     const res = await switchTo(account, pin)
     if (res.ok) {
-      window.location.assign('/')
+      window.location.assign(res.redirectTo ?? '/')
       return true
     }
     if (res.reason === 'pin') {

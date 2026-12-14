@@ -11,6 +11,7 @@
  */
 import { createAuth } from './auth'
 import { handleLinkSignIn } from './linkSignInRoutes'
+import { handleAccountSwitch } from './accountSwitchRoutes'
 import { handleQrSignIn } from './qrSignInRoutes'
 import { describeError, reportError } from './logs'
 import type { Env } from './types'
@@ -88,6 +89,15 @@ export default {
     const linkMatch = /^\/hs\/link-sign-in\/([a-z]+)$/.exec(url.pathname)
     if (linkMatch) {
       const res = await handleLinkSignIn(req, env, linkMatch[1])
+      const headers = new Headers(res.headers)
+      for (const [k, v] of Object.entries(cors)) headers.set(k, v)
+      expireLegacyCookies(req, headers)
+      return new Response(res.body, { status: res.status, headers })
+    }
+
+    // Switch into a PIN-protected remembered account; see ./accountSwitchRoutes.ts.
+    if (url.pathname === '/hs/account-switch') {
+      const res = await handleAccountSwitch(req, env)
       const headers = new Headers(res.headers)
       for (const [k, v] of Object.entries(cors)) headers.set(k, v)
       expireLegacyCookies(req, headers)

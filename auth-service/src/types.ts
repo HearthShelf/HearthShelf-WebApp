@@ -26,6 +26,9 @@ export interface Env {
   APP_SCHEME?: string
   /** From: address for OTP and magic-link mail. */
   EMAIL_FROM: string
+  /** Control plane origin (https://api.hearthshelf.com). The shared-device
+   *  account switch asks it to check a remembered account's PIN. */
+  CONTROL_PLANE_URL?: string
 
   // secrets (wrangler secret put)
   /** GlitchTip DSN for this service's project (hs-auth). Unset = no reporting,
