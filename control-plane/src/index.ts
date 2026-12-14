@@ -26,6 +26,7 @@ import { servers } from './routes/servers'
 import { releases } from './routes/releases'
 import { telemetry } from './routes/telemetry'
 import { refreshLatestRelease, refreshLatestMobileRelease } from './lib/releases'
+import { pruneTelemetry } from './lib/telemetry'
 import { email } from './routes/email'
 import { admin } from './routes/admin'
 import { accounts } from './routes/accounts'
@@ -120,6 +121,7 @@ async function scheduled(_event: ScheduledController, rawEnv: Env, ctx: Executio
   const env = withD1Retry(rawEnv)
   ctx.waitUntil(refreshLatestRelease(env).then(() => undefined))
   ctx.waitUntil(refreshLatestMobileRelease(env).then(() => undefined))
+  ctx.waitUntil(pruneTelemetry(env))
 }
 
 export default {

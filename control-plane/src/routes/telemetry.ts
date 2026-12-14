@@ -24,8 +24,11 @@ telemetry.post('/telemetry/report', async (c) => {
   } catch {
     return c.json({ error: 'invalid_body' }, 400)
   }
-  const ok = await ingestTelemetry(c.env, body)
-  if (!ok) return c.json({ error: 'invalid_payload' }, 400)
+  if (!body || typeof body !== 'object') return c.json({ error: 'invalid_payload' }, 400)
+  const ip = c.req.header('CF-Connecting-IP') ?? 'unknown'
+  const result = await ingestTelemetry(c.env, body, ip)
+  if (result === 'invalid') return c.json({ error: 'invalid_payload' }, 400)
+  if (result === 'rate_limited') return c.json({ error: 'rate_limited' }, 429)
   return c.json({ ok: true })
 })
 

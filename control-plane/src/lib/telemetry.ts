@@ -12,10 +12,23 @@
  */
 import type { Env } from '../types'
 import { now } from './ids'
+import { bumpInviteAttempts } from './db'
 
 const ACTIVE_WINDOW_MS = 60 * 24 * 60 * 60 * 1000 // 60 days
 const PRUNE_AFTER_MS = 90 * 24 * 60 * 60 * 1000 // 90 days
 const DAY_MS = 24 * 60 * 60 * 1000
+const HOUR_MS = 60 * 60 * 1000
+
+// Abuse limits for the unauthenticated ingest. A real install reports a few
+// times a day, so these only bite on someone scripting reports: per-IP writes
+// per hour, brand-new telemetry_ids per IP per day, and a fleet-wide budget of
+// new ids per day so rotating IPs still cannot flood the table. Counters live in
+// the invite_attempts table (generic key/window counter) under a 'telem:' prefix.
+const MAX_REPORTS_PER_IP_HOUR = 60
+const MAX_NEW_IDS_PER_IP_DAY = 10
+const MAX_NEW_IDS_PER_DAY = 5000
+// Hard ceiling on stored installs. Past it, only existing ids may update.
+const MAX_ROWS = 200_000
 // How many days of history the installs-over-time chart shows.
 const TREND_DAYS = 30
 
@@ -99,15 +112,46 @@ function oneOf(v: unknown, allowed: string[]): string | null {
 function count(v: unknown): number {
   const n = typeof v === 'number' ? v : Number(v)
   if (!Number.isFinite(n) || n < 0) return 0
-  // Clamp to a sane ceiling so a bad client can't skew the SUMs.
-  return Math.min(Math.floor(n), 100_000_000)
+  // Clamp to a realistic per-install ceiling so one forged report can't swamp
+  // the fleet-wide SUMs on the public stats page.
+  return Math.min(Math.floor(n), 1_000_000)
 }
 
-/** Validate + store one report. Returns false if the telemetry_id is missing or
- *  malformed (the one field we require to be a stable, opaque handle). */
-export async function ingestTelemetry(env: Env, input: TelemetryInput): Promise<boolean> {
+export type IngestResult = 'ok' | 'invalid' | 'rate_limited'
+
+/** Validate + store one report. `ip` is the caller's address (CF-Connecting-IP),
+ *  used only for rate limiting and never stored with the report. */
+export async function ingestTelemetry(
+  env: Env,
+  input: TelemetryInput,
+  ip: string,
+): Promise<IngestResult> {
   const id = str(input.telemetry_id, 64)
-  if (!id || !/^[A-Za-z0-9_-]{8,64}$/.test(id)) return false
+  if (!id || !/^[A-Za-z0-9_-]{8,64}$/.test(id)) return 'invalid'
+
+  if ((await bumpInviteAttempts(env, `telem:ip:${ip}`, HOUR_MS)) > MAX_REPORTS_PER_IP_HOUR) {
+    return 'rate_limited'
+  }
+
+  const existing = await env.DB.prepare(
+    `SELECT 1 AS x FROM telemetry_reports WHERE telemetry_id = ?`,
+  )
+    .bind(id)
+    .first<{ x: number }>()
+  if (!existing) {
+    // New-install creation is metered separately from updates, per IP and
+    // fleet-wide, and refused once the table is at its size cap.
+    if ((await bumpInviteAttempts(env, `telem:new:${ip}`, DAY_MS)) > MAX_NEW_IDS_PER_IP_DAY) {
+      return 'rate_limited'
+    }
+    if ((await bumpInviteAttempts(env, 'telem:new:all', DAY_MS)) > MAX_NEW_IDS_PER_DAY) {
+      return 'rate_limited'
+    }
+    const rows = await env.DB.prepare(`SELECT COUNT(*) AS n FROM telemetry_reports`).first<{
+      n: number
+    }>()
+    if ((rows?.n ?? 0) >= MAX_ROWS) return 'rate_limited'
+  }
 
   const deviceModel = str(input.device_model, 60)
   const osVersion = str(input.os_version, 30)
@@ -162,12 +206,20 @@ export async function ingestTelemetry(env: Env, input: TelemetryInput): Promise<
     )
     .run()
 
-  // Opportunistic prune of long-dead rows (cheap; keeps active counts honest).
-  await env.DB.prepare(`DELETE FROM telemetry_reports WHERE reported_at < ?`)
-    .bind(now() - PRUNE_AFTER_MS)
-    .run()
+  return 'ok'
+}
 
-  return true
+/** Cron sweep: drop long-dead installs (keeps active counts honest) and expired
+ *  rate-limit windows. Runs on the schedule rather than on every write so the
+ *  unauthenticated ingest path stays a single upsert. */
+export async function pruneTelemetry(env: Env): Promise<void> {
+  const t = now()
+  await env.DB.prepare(`DELETE FROM telemetry_reports WHERE reported_at < ?`)
+    .bind(t - PRUNE_AFTER_MS)
+    .run()
+  await env.DB.prepare(`DELETE FROM invite_attempts WHERE window_start < ?`)
+    .bind(t - 2 * DAY_MS)
+    .run()
 }
 
 /** One day in the installs-over-time series. `day` is UTC-midnight epoch ms. */
