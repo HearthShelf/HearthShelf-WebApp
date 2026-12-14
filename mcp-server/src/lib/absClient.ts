@@ -77,7 +77,10 @@ export class AbsSession {
   }
 
   private raw(entry: CachedToken, path: string): Promise<Response> {
+    // No redirects: following one would carry the bearer token to wherever
+    // the server points (the destination was checked in connectToServer).
     return fetch(`${entry.serverUrl}${path}`, {
+      redirect: 'manual',
       headers: {
         Authorization: `Bearer ${entry.token}`,
         Accept: 'application/json',

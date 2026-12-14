@@ -10,6 +10,7 @@
  * talk straight to the box. See ../../ARCHITECTURE.md.
  */
 import type { Env, LinkedServer, McpProps } from '../types'
+import { checkEgress } from './egress'
 
 /**
  * The control plane no longer honours this connection's credential: the user
@@ -103,10 +104,15 @@ export async function connectToServer(
   )
 
   const origin = grantRes.server.url.replace(/\/$/, '')
+  // The server URL is user-supplied: refuse one whose name resolves into
+  // private space before sending it a grant (see ./egress.ts).
+  const refusal = await checkEgress(origin)
+  if (refusal) throw new CpError(`server_unreachable: ${refusal}`)
   let res: Response
   try {
     res = await fetch(`${origin}/hs/hosted/connect`, {
       method: 'POST',
+      redirect: 'manual',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ grant: grantRes.grant }),
     })

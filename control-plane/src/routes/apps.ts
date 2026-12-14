@@ -35,6 +35,7 @@
  *     while the app keeps working would be a lie told to someone trying to cut
  *     off an app that is misbehaving.
  */
+import { checkEgress } from '../lib/egress'
 import { Hono, type Context } from 'hono'
 import type { Env } from '../types'
 import { bearer } from '../lib/clerk'
@@ -743,8 +744,10 @@ async function forwardRevoke(
       role: 'user',
       scopes: [],
     })
+    if (await checkEgress(server.public_url)) return false
     const res = await fetch(`${server.public_url}/hs/apps/revoke`, {
       method: 'POST',
+      redirect: 'manual',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ revocation_token: token, app_id: appId }),
       signal: AbortSignal.timeout(8000),

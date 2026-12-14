@@ -10,6 +10,8 @@
  * section 7 (reachability), MVP Option A.
  */
 
+import { checkEgress, isNonPublicIp } from './egress'
+
 export interface UrlValidation {
   ok: boolean
   /** Machine-readable reason when ok === false. */
@@ -65,16 +67,8 @@ export function privateIpInSynthesizedHost(host: string): string | null {
   if (!m) return null // not an IP-bearing synthesized label; nothing to refuse here
   const o = m.slice(1).map((n) => Number(n))
   if (o.some((n) => n > 255)) return null // malformed; let normal validation handle
-  const [a, b] = o
-  const isPrivate =
-    a === 10 || // 10.0.0.0/8
-    (a === 172 && b >= 16 && b <= 31) || // 172.16.0.0/12
-    (a === 192 && b === 168) || // 192.168.0.0/16
-    a === 127 || // loopback
-    (a === 169 && b === 254) || // link-local
-    a === 0 || // "this network"
-    a >= 224 // multicast / reserved
-  return isPrivate ? o.join('.') : null
+  const ip = o.join('.')
+  return isNonPublicIp(ip) ? ip : null
 }
 
 export interface LocalUrlValidation {
@@ -216,7 +210,9 @@ export async function probeServer(origin: string, timeoutMs = 4000): Promise<Pro
   // private IP (rejected without resolving DNS). Callers cannot opt out, so a
   // future code path that accidentally passes a LAN address - now that we store
   // those - cannot steer the Worker into a customer's network.
-  const refusal = assertNotPrivateTarget(origin)
+  // Then resolve the name and refuse if it points into private space (an
+  // ordinary attacker domain can carry any A record).
+  const refusal = assertNotPrivateTarget(origin) ?? (await checkEgress(origin))
   if (refusal) {
     return { status: 'offline', detail: refusal }
   }
