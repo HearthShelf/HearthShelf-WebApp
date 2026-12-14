@@ -42,6 +42,33 @@ function corsHeaders(env: Env, origin: string | null): Record<string, string> {
   }
 }
 
+/**
+ * Sessions used to be stored in cookies shared across all of .hearthshelf.com,
+ * which browsers also send to every box's *.d.hearthshelf.com address. Cookies
+ * are now host-only (see auth.ts); this expires any shared copy a browser still
+ * holds so it stops travelling to boxes. Someone whose only session was the
+ * shared cookie is signed out once.
+ */
+const LEGACY_COOKIE_DOMAIN = '.hearthshelf.com'
+
+function expireLegacyCookies(req: Request, headers: Headers): void {
+  const host = new URL(req.url).hostname
+  if (!host.endsWith(LEGACY_COOKIE_DOMAIN)) return
+  const cookie = req.headers.get('Cookie')
+  if (!cookie) return
+  const names = new Set<string>()
+  for (const part of cookie.split(';')) {
+    const name = part.split('=')[0]?.trim()
+    if (name && /better-auth/.test(name) && /^[\w.-]+$/.test(name)) names.add(name)
+  }
+  for (const name of names) {
+    headers.append(
+      'Set-Cookie',
+      `${name}=; Domain=${LEGACY_COOKIE_DOMAIN}; Path=/; Max-Age=0; Secure; HttpOnly; SameSite=None`,
+    )
+  }
+}
+
 export default {
   async fetch(req: Request, env: Env): Promise<Response> {
     const url = new URL(req.url)
@@ -63,6 +90,7 @@ export default {
       const res = await handleLinkSignIn(req, env, linkMatch[1])
       const headers = new Headers(res.headers)
       for (const [k, v] of Object.entries(cors)) headers.set(k, v)
+      expireLegacyCookies(req, headers)
       return new Response(res.body, { status: res.status, headers })
     }
 
@@ -72,6 +100,7 @@ export default {
       const res = await handleQrSignIn(req, env, qrMatch[1])
       const headers = new Headers(res.headers)
       for (const [k, v] of Object.entries(cors)) headers.set(k, v)
+      expireLegacyCookies(req, headers)
       return new Response(res.body, { status: res.status, headers })
     }
 
@@ -126,6 +155,7 @@ export default {
         }
         headers.set(k, v)
       }
+      expireLegacyCookies(req, headers)
       return new Response(res.body, { status: res.status, headers })
     }
 

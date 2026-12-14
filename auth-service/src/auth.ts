@@ -200,19 +200,14 @@ export async function createAuth(env: Env, options: { captureMagicLink?: MagicLi
     },
 
     advanced: {
-      // The session cookie has to be readable by the app, which lives on a
-      // DIFFERENT SUBDOMAIN (app.hearthshelf.com) from this service
-      // (auth.hearthshelf.com). Without a Domain attribute the browser scopes
-      // the cookie to the auth host alone, so the app sees no session and
-      // bounces every signed-in user straight back to the sign-in page - a
-      // sign-in that genuinely succeeded looks like it silently failed.
-      //
-      // COOKIE_DOMAIN is the registrable parent both hosts share. It must stay
-      // a parent of every origin in TRUSTED_ORIGINS.
-      crossSubDomainCookies: {
-        enabled: true,
-        domain: env.COOKIE_DOMAIN || '.hearthshelf.com',
-      },
+      // Session cookies are HOST-ONLY (no Domain attribute): they belong to
+      // auth.hearthshelf.com and nothing else. The app never reads them - it
+      // asks this service for the session with a credentialed fetch
+      // (src/auth/bearerToken.ts) and talks to every other service with a
+      // bearer token. A Domain=.hearthshelf.com cookie would also be sent to
+      // every box at <ip>.<hash>.d.hearthshelf.com, i.e. to servers run by
+      // other people, handing them the visitor's session. index.ts expires
+      // the old shared cookies left over from when they were shared.
 
       // SameSite=None, because the app sets these cookies through a CROSS-SITE
       // fetch: the sign-in POST goes from app.hearthshelf.com to this service,
