@@ -721,12 +721,16 @@ export async function pendingInvitesForEmail(
   return r.results ?? []
 }
 
-export async function markInviteAccepted(env: Env, id: string): Promise<void> {
-  await env.DB.prepare(
-    `UPDATE pending_invites SET status = 'accepted', accepted_at = ? WHERE id = ?`,
+/** Mark an invite used. Only a still-pending invite can be claimed, so two
+ *  concurrent redemptions of one code cannot both succeed: the loser gets false. */
+export async function markInviteAccepted(env: Env, id: string): Promise<boolean> {
+  const r = await env.DB.prepare(
+    `UPDATE pending_invites SET status = 'accepted', accepted_at = ?
+      WHERE id = ? AND status = 'pending'`,
   )
     .bind(now(), id)
     .run()
+  return (r.meta?.changes ?? 0) > 0
 }
 
 /** Live invites an admin can see for a server they manage. Expired rows are

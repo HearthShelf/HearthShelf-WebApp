@@ -157,14 +157,26 @@ servers.post('/invite/accept', async (c) => {
   const token = normalizeInviteCode(raw)
   if (!token) return c.json({ error: 'invalid_token' }, 400)
 
+  // The code is short, so every try has to cost something. Each submission is
+  // counted BEFORE the lookup, per account and per client IP (so fresh accounts
+  // do not reset the budget), and once either is spent every code is refused,
+  // the right one included - otherwise the limit only changes the error text.
+  const ip = c.req.header('CF-Connecting-IP') || 'unknown'
+  const [byUser, byIp] = await Promise.all([
+    bumpInviteAttempts(c.env, user.userId, INVITE_ATTEMPT_WINDOW_MS),
+    bumpInviteAttempts(c.env, `ip:${ip}`, INVITE_ATTEMPT_WINDOW_MS),
+  ])
+  if (byUser > MAX_INVITE_ATTEMPTS || byIp > MAX_INVITE_ATTEMPTS * 3) {
+    return c.json({ error: 'too_many_attempts' }, 429)
+  }
+
   const inv = await inviteByToken(c.env, token)
   // Not found / expired / already accepted / revoked all look the same to the
   // caller so a code can't be probed for validity beyond "this one is live".
-  if (!inv) {
-    // The code is short, so a wrong guess has to cost something. Count failures
-    // per account and cut them off well before ~40 bits is reachable.
-    const attempts = await bumpInviteAttempts(c.env, user.userId, INVITE_ATTEMPT_WINDOW_MS)
-    if (attempts > MAX_INVITE_ATTEMPTS) return c.json({ error: 'too_many_attempts' }, 429)
+  if (!inv) return c.json({ error: 'invite_not_found' }, 404)
+
+  // Claim first: a code redeemed twice at once must only link one account.
+  if (!(await markInviteAccepted(c.env, inv.id))) {
     return c.json({ error: 'invite_not_found' }, 404)
   }
 
@@ -176,7 +188,6 @@ servers.post('/invite/accept', async (c) => {
     role: inv.role,
     displayName: inv.server_name,
   })
-  await markInviteAccepted(c.env, inv.id)
 
   return c.json({ ok: true, serverId: inv.server_id })
 })
