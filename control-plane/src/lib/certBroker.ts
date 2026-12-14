@@ -76,6 +76,8 @@ export async function mintCertGrant(
     .setProtectedHeader({ alg, kid, typ: 'JWT' })
     .setIssuedAt()
     .setExpirationTime(`${ttl}s`)
+    // Single-use: the broker records each jti and refuses a replayed grant.
+    .setJti(crypto.randomUUID())
     .sign(privateKey)
 
   return { token, hash, host: `${hash}.${hsDirectZone(env)}` }
