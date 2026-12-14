@@ -35,6 +35,7 @@ import { expo } from '@better-auth/expo'
 import { getAppleClientSecret } from './appleSecret'
 import { sendMail, templates, type RenderedEmail, type SignInDetails } from './email'
 import { reportError } from './logs'
+import { magicLinkTwoFactorRedirect, requireTwoFactorForEmailSignIn } from './twoFactorGate'
 import type { Env } from './types'
 
 function trustedOrigins(env: Env): string[] {
@@ -410,17 +411,18 @@ export async function createAuth(env: Env, options: { captureMagicLink?: MagicLi
         origin: [...trustedOrigins(env), ...appOrigins(env)],
       }),
 
-      twoFactor({
-        issuer: 'HearthShelf',
-        // Social- and passkey-only accounts have no password to re-enter.
-        // Better Auth still requires one when a credential account exists.
-        allowPasswordless: true,
-        otpOptions: {
-          sendOTP: async ({ user, otp }) => {
-            await mail(user.email, templates.otp(otp, 'sign-in'))
-          },
-        },
-      }),
+      // Authenticator app (or backup code) only, and also asked after an email
+      // link or email code sign-in - see twoFactorGate.ts. No emailed second
+      // factor: it protects nothing when the first factor was the same inbox.
+      requireTwoFactorForEmailSignIn(
+        twoFactor({
+          issuer: 'HearthShelf',
+          // Social- and passkey-only accounts have no password to re-enter.
+          // Better Auth still requires one when a credential account exists.
+          allowPasswordless: true,
+        }),
+      ),
+      magicLinkTwoFactorRedirect(appOrigin),
 
       emailOTP({
         sendVerificationOTP: async ({ email, otp, type }) => {

@@ -74,7 +74,11 @@ export function SignInForm({ redirectUrl = '/' }: { redirectUrl?: string }) {
    */
   const absoluteReturnUrl = new URL(redirectUrl, window.location.origin).href
 
-  const [step, setStep] = useState<Step>('choose')
+  // An email link for an account with an authenticator lands back here with
+  // ?two_factor=1 (auth-service/src/twoFactorGate.ts): open on that step.
+  const [step, setStep] = useState<Step>(() =>
+    new URLSearchParams(window.location.search).get('two_factor') === '1' ? 'two-factor' : 'choose',
+  )
   const [email, setEmail] = useState('')
   const [code, setCode] = useState('')
   const [busy, setBusy] = useState(false)
@@ -237,11 +241,40 @@ export function SignInForm({ redirectUrl = '/' }: { redirectUrl?: string }) {
     )
   }
 
-  const onVerifyCode = () =>
-    run('That code', () => authClient.signIn.emailOtp({ email: email.trim(), otp: code.trim() }))
+  // An email code is only the first step for an account with an authenticator:
+  // the service answers { twoFactorRedirect } instead of a session, and we
+  // move on to the authenticator step without navigating anywhere.
+  const onVerifyCode = () => {
+    let needsTwoFactor = false
+    return run(
+      'That code',
+      async () => {
+        const res = await authClient.signIn.emailOtp({ email: email.trim(), otp: code.trim() })
+        const data = (res as { data?: { twoFactorRedirect?: boolean } } | undefined)?.data
+        if (data?.twoFactorRedirect) needsTwoFactor = true
+        return res
+      },
+      () => {
+        if (!needsTwoFactor) {
+          window.location.href = redirectUrl
+          return
+        }
+        setCode('')
+        setStep('two-factor')
+      },
+    )
+  }
 
-  const onVerifyTwoFactor = () =>
-    run('That code', () => authClient.twoFactor.verifyTotp({ code: code.trim() }))
+  // Six digits from the authenticator app, or one of the longer backup codes
+  // shown when it was set up.
+  const onVerifyTwoFactor = () => {
+    const value = code.trim()
+    return run('That code', () =>
+      /^\d{6}$/.test(value)
+        ? authClient.twoFactor.verifyTotp({ code: value })
+        : authClient.twoFactor.verifyBackupCode({ code: value }),
+    )
+  }
 
   const back = (to: Step) => () => {
     setStep(to)
@@ -435,13 +468,13 @@ export function SignInForm({ redirectUrl = '/' }: { redirectUrl?: string }) {
           <label className="text-sm text-neutral-400" htmlFor="signin-code">
             {step === 'otp'
               ? `We sent a 6-digit code to ${email}.`
-              : 'Open your authenticator app and enter the 6-digit code.'}
+              : 'Open your authenticator app and enter the 6-digit code, or use one of your backup codes.'}
           </label>
           <input
             id="signin-code"
             className="auth-input tracking-[0.4em]"
-            inputMode="numeric"
-            maxLength={6}
+            inputMode={step === 'otp' ? 'numeric' : 'text'}
+            maxLength={step === 'otp' ? 6 : 24}
             autoComplete="one-time-code"
             placeholder="000000"
             value={code}
