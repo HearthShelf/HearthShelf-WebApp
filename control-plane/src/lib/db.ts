@@ -130,25 +130,18 @@ export async function updateServerPublicUrl(
     .run()
 }
 
-// Sweep abandoned server registrations. Since /pairing/start now creates the
-// servers row up front (so cert-grant works pre-redeem), a box that starts but is
-// never redeemed leaves an inert row. Delete rows older than the TTL that have NO
-// owner link AND no live (unredeemed, unexpired) pairing code. Dependents cascade.
-// Fire-and-forget from /pairing/start; never blocks pairing.
+// Sweep abandoned pairing codes. Server rows are NOT deleted here: a box keeps
+// the control plane's issuer + JWKS from the moment it starts pairing, so if its
+// row (and secret hash) vanished, a stranger could start a fresh pairing for the
+// same server_id, redeem it, and mint admin grants that box would accept. Server
+// rows only go away through the box's own /servers/deregister (secret-proven) or
+// an operator deregister. Fire-and-forget from /pairing/start.
 export async function sweepOrphanServers(env: Env): Promise<void> {
   const ttlMs = Number(env.ORPHAN_TTL_SECONDS || '604800') * 1000 // default 7d
-  const cutoff = now() - ttlMs
-  const t = now()
   await env.DB.prepare(
-    `DELETE FROM servers
-       WHERE created_at < ?
-         AND server_id NOT IN (SELECT server_id FROM links)
-         AND server_id NOT IN (
-           SELECT server_id FROM pairing_codes
-            WHERE redeemed_at IS NULL AND expires_at > ?
-         )`,
+    `DELETE FROM pairing_codes WHERE redeemed_at IS NULL AND expires_at < ?`,
   )
-    .bind(cutoff, t)
+    .bind(now() - ttlMs)
     .run()
 }
 
@@ -559,10 +552,16 @@ export async function markPairingRedeemed(
   env: Env,
   code: string,
   clerkUserId: string,
-): Promise<void> {
-  await env.DB.prepare(`UPDATE pairing_codes SET redeemed_at = ?, redeemed_by = ? WHERE code = ?`)
-    .bind(now(), clerkUserId, code)
+): Promise<boolean> {
+  // Conditional claim: of two concurrent redeems only one sees a changed row, so
+  // a code can never mint two admin links.
+  const r = await env.DB.prepare(
+    `UPDATE pairing_codes SET redeemed_at = ?, redeemed_by = ?
+      WHERE code = ? AND redeemed_at IS NULL AND expires_at > ?`,
+  )
+    .bind(now(), clerkUserId, code, now())
     .run()
+  return (r.meta?.changes ?? 0) > 0
 }
 
 // Update a pairing's public_url before it is redeemed. Used by the HS box to swap

@@ -62,6 +62,8 @@ function rateLimited(ip: string): boolean {
 
 // --- HS server initiates ---------------------------------------------------
 
+const SERVER_ID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
+
 pairing.post('/pairing/start', async (c) => {
   let body: { server_id?: string; public_url?: string; name?: string; server_secret?: string }
   try {
@@ -92,15 +94,22 @@ pairing.post('/pairing/start', async (c) => {
   // secret to present. But once a server has a redeemed owner link, rotating its
   // secret requires proving possession of the CURRENT secret: a genuine box
   // self-healing a drift still holds it; a stranger who only knows the id does not.
-  const owner = await getOwnerLinkForServer(c.env, serverId)
-  if (owner) {
-    const existing = await getServer(c.env, serverId)
+  // server_ids are the box's own random UUID. Anything else is refused so a
+  // caller cannot register an id that collides with another token audience.
+  if (!SERVER_ID_RE.test(serverId)) {
+    return c.json({ error: 'bad_server_id' }, 400)
+  }
+
+  // Once a server is registered, only the holder of its current secret may pair
+  // it again - whether or not anyone is linked to it right now. The box keeps
+  // trusting this control plane after its owner unlinks (or before the code is
+  // redeemed), so letting a stranger re-pair a known server_id would let them
+  // claim it, become its admin and mint grants the box accepts. A box that has
+  // lost its secret deregisters (or the owner resets the secret) first.
+  const existing = await getServer(c.env, serverId)
+  if (existing) {
     const presentedHash = presentedSecret ? await sha256Hex(presentedSecret) : ''
-    if (
-      !existing ||
-      !presentedSecret ||
-      !timingSafeEqual(presentedHash, existing.server_secret_hash)
-    ) {
+    if (!presentedSecret || !timingSafeEqual(presentedHash, existing.server_secret_hash)) {
       return c.json({ error: 'already_paired', detail: 'server_secret required to re-pair' }, 403)
     }
   }
@@ -329,6 +338,12 @@ pairing.post('/pairing/redeem', async (c) => {
     )
   }
 
+  // Claim the code first and atomically; the loser of a concurrent redeem stops
+  // here instead of also becoming an admin.
+  if (!(await markPairingRedeemed(c.env, code, identity.userId))) {
+    return c.json({ error: 'code_already_used' }, 409)
+  }
+
   // Materialise the server and the link. The first redeemer is treated as the
   // server's admin owner; later redeemers (invitees) default to 'user'.
   await upsertServer(c.env, {
@@ -345,7 +360,6 @@ pairing.post('/pairing/redeem', async (c) => {
     role: 'admin',
     displayName: (body.display_name || row.name || '').trim() || null,
   })
-  await markPairingRedeemed(c.env, code, identity.userId)
 
   // Hosted sign-in is HS-owned: the box mints a per-user ABS token on demand from
   // a control-plane grant (POST <box>/hs/hosted/connect), so there is NO per-server
