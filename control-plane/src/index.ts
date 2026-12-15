@@ -110,7 +110,8 @@ app.onError((err, c) => {
       detail: { path: new URL(c.req.url).pathname, method: c.req.method },
     }),
   )
-  return c.json({ error: 'server_error', detail: String(err).slice(0, 160) }, 500)
+  // The detail goes to the log collector above, never to the caller.
+  return c.json({ error: 'server_error' }, 500)
 })
 
 // Cron: refresh the cached "latest release" rows (box from GitHub Releases,
