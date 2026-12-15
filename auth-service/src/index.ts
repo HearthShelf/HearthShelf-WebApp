@@ -52,9 +52,23 @@ function corsHeaders(env: Env, origin: string | null): Record<string, string> {
  */
 const LEGACY_COOKIE_DOMAIN = '.hearthshelf.com'
 
+/**
+ * Only browsers get the expiry. Native apps keep their own cookie jar keyed by
+ * NAME alone (the Expo Better Auth client deletes any cookie a Max-Age=0
+ * Set-Cookie names, whatever its Domain), so sending it to the phone deleted
+ * the app's live session and passkey challenge on every response: nobody could
+ * sign in on mobile. The Expo client marks its requests with these headers;
+ * browsers never send them, and always send Sec-Fetch-Mode.
+ */
+function isBrowserRequest(req: Request): boolean {
+  if (req.headers.has('expo-origin') || req.headers.has('x-skip-oauth-proxy')) return false
+  return req.headers.has('Sec-Fetch-Mode')
+}
+
 function expireLegacyCookies(req: Request, headers: Headers): void {
   const host = new URL(req.url).hostname
   if (!host.endsWith(LEGACY_COOKIE_DOMAIN)) return
+  if (!isBrowserRequest(req)) return
   const cookie = req.headers.get('Cookie')
   if (!cookie) return
   const names = new Set<string>()
