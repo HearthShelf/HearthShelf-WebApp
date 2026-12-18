@@ -1,7 +1,9 @@
 name = "hearthshelf-mcp"
 main = "src/index.ts"
 compatibility_date = "2025-03-10"
-compatibility_flags = ["nodejs_compat"]
+# global_fetch_strictly_public: required for Client ID Metadata Documents, and
+# keeps every outbound fetch on the public internet.
+compatibility_flags = ["nodejs_compat", "global_fetch_strictly_public"]
 # Reachable only at its custom domain (mcp.hearthshelf.com), not workers.dev.
 # The hostname is attached OUT OF BAND (dashboard / one-time full-permission
 # deploy), same as api.hearthshelf.com and logs.hearthshelf.com - deliberately

@@ -91,7 +91,19 @@ authorizeApp.get('/authorize', async (c) => {
   try {
     authReq = await c.env.OAUTH_PROVIDER.parseAuthRequest(c.req.raw)
   } catch (err) {
-    return c.text(`invalid_request: ${(err as Error).message}`, 400)
+    const message = (err as Error).message
+    // The AI app is holding a registration this server no longer has (deleted
+    // or expired). It will not re-register on its own, so tell the person how
+    // to start fresh instead of showing a bare error code.
+    if (/invalid client_id/i.test(message)) {
+      return c.text(
+        'This AI app is using an old HearthShelf connection that no longer exists.\n\n' +
+          'To fix it, remove the HearthShelf connector in the app, then add it again ' +
+          'with the address https://mcp.hearthshelf.com/mcp and sign in.',
+        400,
+      )
+    }
+    return c.text(`invalid_request: ${message}`, 400)
   }
 
   const client = await c.env.OAUTH_PROVIDER.lookupClient(authReq.clientId)

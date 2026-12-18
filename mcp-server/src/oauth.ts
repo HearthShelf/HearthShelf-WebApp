@@ -37,6 +37,10 @@ export function oauthOptions(env: Env): OAuthProviderOptions<Env> {
     // Dynamic client registration is what lets a user press "Connect" in Claude
     // without anyone pre-registering a client id. This is the one-click path.
     clientRegistrationEndpoint: '/register',
+    // Also accept a URL as the client id (a Client ID Metadata Document): newer
+    // AI apps identify themselves this way instead of registering first. Needs
+    // the global_fetch_strictly_public compatibility flag (wrangler.toml).
+    clientIdMetadataDocumentEnabled: true,
     scopesSupported: ['library:read'],
     resourceMetadata: {
       resource: `${env.MCP_ISSUER}/mcp`,
