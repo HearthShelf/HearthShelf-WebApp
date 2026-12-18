@@ -281,6 +281,7 @@ export function ItemDetailPage() {
         serverId: target.serverId,
         serverUrl: target.serverUrl,
         itemId: playable.id,
+        libraryId: playable.libraryId,
         title: playable.title,
         author: playable.author,
         narrator: playable.narrator,

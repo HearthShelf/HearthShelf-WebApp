@@ -61,6 +61,7 @@ function MediaUIValue({ target, children }: { target: AbsTarget; children: React
             serverId: target.serverId,
             serverUrl: target.serverUrl,
             itemId: d.id,
+            libraryId: d.libraryId,
             title: d.title,
             author: d.author,
             narrator: d.narrator,

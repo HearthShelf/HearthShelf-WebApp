@@ -388,6 +388,8 @@ export interface AbsChapter {
 
 export interface AbsItemDetail {
   id: string
+  /** The book's library (picks its starting speed). */
+  libraryId: string
   title: string
   subtitle: string
   author: string
@@ -425,6 +427,7 @@ interface RawChapter {
 
 interface RawItemDetail {
   id: string
+  libraryId?: string
   media?: {
     duration?: number
     metadata?: {
@@ -649,6 +652,7 @@ export async function getItemDetail(t: AbsTarget, itemId: string): Promise<AbsIt
   const firstSeries = md?.series?.[0]
   return {
     id: r.id,
+    libraryId: r.libraryId ?? '',
     title: md?.title || 'Untitled',
     subtitle: md?.subtitle || '',
     author: md?.authorName || '',

@@ -1,4 +1,7 @@
+import { useQuery } from '@tanstack/react-query'
 import { useSettingsStore, type ScrubberScope } from '@/store/settingsStore'
+import { useActiveServer } from '@/hooks/useActiveServer'
+import { getLibraries } from '@/api/absLibrary'
 import { Icon } from '@/components/common/Icon'
 import { SetRow, Seg, Toggle, NumberInput } from '@/components/settings/controls'
 
@@ -9,6 +12,19 @@ const SPEED_PRESETS = [0.75, 1, 1.25, 1.5, 2]
 export function PlaybackSettings() {
   const s = useSettingsStore()
   const set = s.set
+  const { target } = useActiveServer()
+  const { data: libraries = [] } = useQuery({
+    queryKey: ['abs-libraries', target?.serverId],
+    queryFn: () => getLibraries(target as NonNullable<typeof target>),
+    enabled: Boolean(target),
+    staleTime: 5 * 60 * 1000,
+  })
+  const setLibrarySpeed = (libraryId: string, speed: number) => {
+    const next = { ...s.librarySpeeds }
+    if (speed === 0) delete next[libraryId]
+    else next[libraryId] = speed
+    set('librarySpeeds', next)
+  }
 
   return (
     <section>
@@ -45,6 +61,24 @@ export function PlaybackSettings() {
             }
           />
         )}
+        {libraries.length > 1 &&
+          libraries.map((lib) => (
+            <SetRow
+              key={lib.id}
+              title={`Starting speed: ${lib.name}`}
+              desc="Books from this library start at this speed instead of the default."
+              control={
+                <Seg<number>
+                  value={s.librarySpeeds[lib.id] ?? 0}
+                  onChange={(v) => setLibrarySpeed(lib.id, v)}
+                  options={[
+                    { value: 0, label: 'Default' },
+                    ...SPEED_PRESETS.map((n) => ({ value: n, label: `${n}x` })),
+                  ]}
+                />
+              }
+            />
+          ))}
         <SetRow
           title="Progress bar"
           desc="Show the scrubber against the current chapter, or the whole book."

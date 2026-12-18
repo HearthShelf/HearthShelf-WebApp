@@ -9,6 +9,7 @@ import {
   type ReactNode,
 } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
+import { startSpeedFor } from '@hearthshelf/core'
 import { useAudioPlayer } from '@/hooks/useAudioPlayer'
 import {
   saveProgress,
@@ -60,6 +61,8 @@ export interface NowPlaying {
   serverId: string
   serverUrl: string
   itemId: string
+  /** The book's library, when known (picks its starting speed). */
+  libraryId?: string
   title: string
   author?: string
   narrator?: string
@@ -110,6 +113,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   const skipForward = useSettingsStore((s) => s.skipForward)
   const skipBack = useSettingsStore((s) => s.skipBack)
   const defaultSpeed = useSettingsStore((s) => s.defaultSpeed)
+  const librarySpeeds = useSettingsStore((s) => s.librarySpeeds)
 
   const target: AbsTarget | null = now ? { serverId: now.serverId, serverUrl: now.serverUrl } : null
 
@@ -228,6 +232,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
           serverId: t.serverId,
           serverUrl: t.serverUrl,
           itemId: d.id,
+          libraryId: d.libraryId,
           title: d.title,
           author: d.author,
           coverUrl: d.coverUrl,
@@ -589,8 +594,8 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   // progress save fires on pause), then clear now-playing so the mini-player
   // hides. Used by the swipe-to-dismiss gesture on the mini-player.
   useEffect(() => {
-    if (now) player.setRate(defaultSpeed)
-  }, [now?.itemId, defaultSpeed, player.setRate])
+    if (now) player.setRate(startSpeedFor(librarySpeeds, now.libraryId, defaultSpeed))
+  }, [now?.itemId, now?.libraryId, defaultSpeed, librarySpeeds, player.setRate])
 
   const close = useCallback(() => {
     if (player.playing) player.togglePlay()
