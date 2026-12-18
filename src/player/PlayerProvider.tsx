@@ -9,7 +9,8 @@ import {
   type ReactNode,
 } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
-import { startSpeedFor } from '@hearthshelf/core'
+import { formatTimestamp, startSpeedFor } from '@hearthshelf/core'
+import { Icon } from '@/components/common/Icon'
 import { useAudioPlayer } from '@/hooks/useAudioPlayer'
 import {
   saveProgress,
@@ -81,6 +82,11 @@ export interface NowPlaying {
   /** Open ABS play session to sync listened time to (drives stats + sessions). */
   playSessionId?: string | null
 }
+
+// A seek at least this far from the playhead counts as a jump worth undoing,
+// and the offer stays up this long.
+const UNDO_JUMP_MIN_SEC = 60
+const UNDO_JUMP_MS = 8000
 
 interface PlayerApi {
   now: NowPlaying | null
@@ -506,13 +512,29 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
 
   // Wrap seek so a manual scrub moves the server's position out of date: go
   // ember (pending) and slide the live row's spot, matching the mobile app.
+  const [undoPosition, setUndoPosition] = useState<number | null>(null)
   const seekTo = useCallback(
     (s: number) => {
+      const from = positionRef.current
       player.seekTo(s)
       syncStateSeeked(s)
+      // A jump of a minute or more gets an "Undo" toast for a few seconds.
+      setUndoPosition(Math.abs(s - from) >= UNDO_JUMP_MIN_SEC ? from : null)
     },
     [player],
   )
+  const undoJump = useCallback(() => {
+    if (undoPosition === null) return
+    player.seekTo(undoPosition)
+    syncStateSeeked(undoPosition)
+    setUndoPosition(null)
+  }, [player, undoPosition])
+  useEffect(() => {
+    if (undoPosition === null) return
+    const id = window.setTimeout(() => setUndoPosition(null), UNDO_JUMP_MS)
+    return () => window.clearTimeout(id)
+  }, [undoPosition])
+  useEffect(() => setUndoPosition(null), [now?.itemId])
   const skip = useCallback(
     (d: number) => {
       player.skip(d)
@@ -705,7 +727,23 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     [now, play, close, player, seekTo, skip, forceSyncNow],
   )
 
-  return <PlayerContext.Provider value={api}>{children}</PlayerContext.Provider>
+  return (
+    <PlayerContext.Provider value={api}>
+      {children}
+      {undoPosition !== null && (
+        <div className="p-toast" style={{ bottom: 128 }} role="status">
+          <Icon name="undo" /> Jumped from {formatTimestamp(undoPosition)}
+          <button
+            type="button"
+            onClick={undoJump}
+            style={{ fontWeight: 700, color: 'var(--accent)', marginLeft: 4 }}
+          >
+            Undo
+          </button>
+        </div>
+      )}
+    </PlayerContext.Provider>
+  )
 }
 
 export function usePlayer(): PlayerApi {
