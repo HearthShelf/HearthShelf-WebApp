@@ -9,6 +9,7 @@
  * self-hosted ABSListeningStats (items: Record<id, { id, mediaMetadata,
  * timeListening }>).
  */
+import { finishedFromProgress, type RecapFinishedBook } from '@hearthshelf/core'
 import { absGet } from './absClient'
 import type { AbsTarget } from './absLibrary'
 import { getAbsToken } from '@/lib/absTokens'
@@ -292,4 +293,16 @@ function mapHistoryMonth(m: NonNullable<RawHistory['months']>[number]): HSStatsM
     books: m.books ?? 0,
     activeDays: m.activeDays ?? 0,
   }
+}
+
+/** Inputs for the listening recap share card: ABS per-day seconds (always
+ *  includes today) and finish dates from media progress. */
+export async function getRecapInputs(
+  t: AbsTarget,
+): Promise<{ days: Record<string, number>; finished: RecapFinishedBook[] }> {
+  const [stats, me] = await Promise.all([
+    absGet<{ days?: Record<string, number> }>(t, '/api/me/listening-stats'),
+    absGet<{ mediaProgress?: Parameters<typeof finishedFromProgress>[0] }>(t, '/api/me'),
+  ])
+  return { days: stats.days ?? {}, finished: finishedFromProgress(me.mediaProgress) }
 }

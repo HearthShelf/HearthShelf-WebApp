@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useCallback, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { useActiveServer } from '@/hooks/useActiveServer'
@@ -7,6 +7,7 @@ import {
   getHsStats,
   getStatsHistory,
   getListeningStatsFull,
+  getRecapInputs,
   statsKeys,
   type ListeningStatsFull,
 } from '@/api/absStats'
@@ -25,6 +26,8 @@ import {
   type LeaderboardWindow,
 } from '@hearthshelf/core'
 import { Cover, tintFor } from '@/components/shared/Cover'
+import { RecapShare } from '@/components/stats/RecapShare'
+import { itemCoverUrl } from '@/api/absLibrary'
 import { Avatar } from '@/components/common/Avatar'
 import { Icon } from '@/components/common/Icon'
 import { LoadingSpinner } from '@/components/common/LoadingSpinner'
@@ -216,6 +219,24 @@ export function StatsPage() {
   // to an unavailable response when the server doesn't expose social, in which
   // case we hide the whole section rather than show an error. Window pills only
   // render once the server confirms windowing support (windowsAvailable).
+  // Share card inputs: ABS per-day seconds and finish dates.
+  const { data: recapInputs } = useQuery({
+    queryKey: ['abs-recap-inputs', target?.serverId],
+    queryFn: () => getRecapInputs(target!),
+    enabled: Boolean(target),
+    staleTime: 60 * 1000,
+  })
+  const loadCover = useCallback(
+    async (itemId: string) => {
+      const url = target ? itemCoverUrl(target, itemId, 400) : null
+      if (!url) return null
+      const res = await fetch(url)
+      if (!res.ok) return null
+      return createImageBitmap(await res.blob())
+    },
+    [target],
+  )
+
   const { data: leaderboard } = useQuery<LeaderboardResponse>({
     queryKey: socialKeys.leaderboard(target?.serverId ?? '', window),
     queryFn: () => getLeaderboard(target!, window),
@@ -402,6 +423,13 @@ export function StatsPage() {
           across {bookCount} {bookCount === 1 ? 'book' : 'books'}
         </div>
       </div>
+
+      {recapInputs && (
+        <>
+          <SectionHead icon="ios_share" title="Share your listening" />
+          <RecapShare days={recapInputs.days} finished={recapInputs.finished} loadCover={loadCover} />
+        </>
+      )}
 
       <div className="stat-tiles">
         <div className="tile">
