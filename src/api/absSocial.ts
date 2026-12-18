@@ -432,6 +432,7 @@ interface RawProfile {
   readShared?: boolean
   listeningShared?: boolean
   listening?: RawProfileListen | null
+  yearsInReview?: HSProfileResponse['yearsInReview']
   finished?: RawProfileBook[]
   sharedCount?: number
 }
@@ -511,6 +512,7 @@ export async function getProfile(t: AbsTarget, userId: string): Promise<ProfileR
         readShared: data.readShared !== false,
         listeningShared: data.listeningShared !== false,
         listening: mapProfileListen(data.listening),
+        yearsInReview: data.yearsInReview,
         finished: (data.finished ?? []).map(mapProfileBook),
         sharedCount: data.sharedCount ?? 0,
       },

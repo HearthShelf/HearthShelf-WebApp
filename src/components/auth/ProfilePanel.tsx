@@ -1,3 +1,4 @@
+import { YearReview } from '@/yearReview/YearReview'
 import { useCallback, useEffect, useState } from 'react'
 import { authClient } from '@/auth/client'
 import { useAuth } from '@/auth/useAuth'
@@ -179,6 +180,7 @@ export function ProfilePanel() {
 
   return (
     <div className="flex flex-col gap-8">
+      <YearReview />
       <SignInMethods onPasswordStatusChange={setHasPassword} />
 
       <ActiveSessions />
