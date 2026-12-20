@@ -6,6 +6,7 @@ import { clubsKeys } from '@/api/absClubs'
 import { createNote, deleteNote, reactToNote, updateNote } from '@/api/absNotes'
 import { getMe, type AbsTarget } from '@/api/absLibrary'
 import { Avatar } from '@/components/common/Avatar'
+import { ReaderProgressMarkers } from '@/components/social/ReaderProgressMarkers'
 import { Icon } from '@/components/common/Icon'
 import { Cover } from '@/components/shared/Cover'
 import { MentionInput, type MentionCandidate } from '@/components/social/MentionInput'
@@ -521,24 +522,14 @@ export function PlayerClubCompanion({
                     width: `${Math.round(progressOf(position, duration, false) * 100)}%`,
                   }}
                 />
-                {progressRows.map((member) => {
-                  const progress = memberProgress(member, meId, position, duration)
-                  return (
-                    <span
-                      className={'pc-racer' + (member.listeningNow ? ' listening' : '')}
-                      key={member.userId}
-                      style={{ left: `${progress * 100}%` }}
-                      title={`${member.username} · ${Math.round(progress * 100)}%`}
-                    >
-                      <Avatar
-                        name={member.username || 'Reader'}
-                        target={target}
-                        userId={member.userId}
-                        size={28}
-                      />
-                    </span>
-                  )
-                })}
+                <ReaderProgressMarkers
+                  className="pc-racers"
+                  readers={progressRows}
+                  target={target}
+                  size={28}
+                  live={{ userId: meId, ratio: progressOf(position, duration, false) }}
+                  label="Book Club reader progress"
+                />
               </div>
               <div className="pc-race-footer">
                 <span>{detail.members.length} readers</span>

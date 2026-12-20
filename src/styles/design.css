@@ -6595,14 +6595,19 @@
   background: var(--accent);
 }
 
-.pc-racer {
+.pc-racers {
+  position: absolute;
+  inset: 0;
+}
+
+.pc-racers > span {
   position: absolute;
   top: 0;
   z-index: 1;
   transform: translateX(-50%);
 }
 
-.pc-racer.listening::after {
+.pc-racers > span.listening::after {
   content: '';
   position: absolute;
   right: -1px;
@@ -20199,4 +20204,49 @@ select.fld {
    their own label rather than balancing an icon slot that isn't there. */
 .auth-btn-plain {
   justify-content: center;
+}
+
+/* "Also reading this" dialog: one row per co-reader, opening their profile. */
+.co-readers-list {
+  display: grid;
+  gap: 6px;
+  margin-top: 14px;
+}
+
+.co-reader-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--hairline);
+  border-radius: 12px;
+  background: var(--c-high);
+  color: var(--text);
+  text-align: left;
+}
+
+.co-reader-row:hover {
+  border-color: color-mix(in oklab, var(--accent) 45%, var(--hairline));
+}
+
+.co-reader-name strong,
+.co-reader-name small {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.co-reader-name small {
+  color: var(--text-muted);
+  font-size: 12px;
+}
+
+.co-reader-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  color: var(--accent);
+  font-size: 12px;
 }

@@ -1,9 +1,9 @@
 import { useEffect, useRef } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { Avatar } from '@/components/common/Avatar'
+import { ReaderProgressMarkers, type ProgressReader } from '@/components/social/ReaderProgressMarkers'
 import { getMe, type AbsTarget } from '@/api/absLibrary'
 import { formatTimestamp } from '@hearthshelf/core'
-import type { HSClubMember, TimelineMarker } from '@hearthshelf/core'
+import type { TimelineMarker } from '@hearthshelf/core'
 import { Icon } from '@/components/common/Icon'
 
 export function CarBookProgress({
@@ -20,7 +20,8 @@ export function CarBookProgress({
   duration: number
   chapterIndex: number
   chapterCount: number
-  members?: HSClubMember[]
+  /** Club members or co-readers to place along the track. */
+  members?: ProgressReader[]
   /** Clustered comment positions, same data the touch scrubber marks. Shown so
    *  the car track answers "is there anything at this point in the book" at a
    *  glance. Display only - a driver never taps these to open a note. */
@@ -94,38 +95,13 @@ export function CarBookProgress({
             ))}
           </div>
         )}
-        {members.length > 0 && (
-          <div className="club-progress-markers" aria-label="Book Club reader progress">
-            {members.map((member) => {
-              // The connected reader follows the local player every tick. The
-              // server member snapshot only refreshes periodically, which made
-              // their avatar drift away from the live fill while listening.
-              const memberRatio =
-                member.userId === me?.id
-                  ? ratio
-                  : member.isFinished
-                    ? 1
-                    : member.currentTime != null && member.duration != null && member.duration > 0
-                      ? Math.max(0, Math.min(1, member.currentTime / member.duration))
-                      : 0
-              return (
-                <span
-                  key={member.userId}
-                  className={member.listeningNow ? 'listening' : ''}
-                  style={{ left: `${memberRatio * 100}%` }}
-                  title={`${member.username} · ${Math.round(memberRatio * 100)}%`}
-                >
-                  <Avatar
-                    name={member.username || 'Reader'}
-                    target={target}
-                    userId={member.userId}
-                    size={24}
-                  />
-                </span>
-              )
-            })}
-          </div>
-        )}
+        <ReaderProgressMarkers
+          readers={members}
+          target={target}
+          size={24}
+          live={{ userId: me?.id, ratio }}
+          label="Book Club reader progress"
+        />
       </div>
       <div className="car-book-progress-times">
         <span>{formatTimestamp(position)} elapsed</span>
