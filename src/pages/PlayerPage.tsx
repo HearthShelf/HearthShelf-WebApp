@@ -546,6 +546,7 @@ export function PlayerPage() {
   // Live scrubber drag target (0-1, null when not dragging) so the time
   // labels preview where you're scrubbing to.
   const [dragRatio, setDragRatio] = useState<number | null>(null)
+  const [bookmarkQuery, setBookmarkQuery] = useState('')
   const { toast, show: setToast } = useToast()
 
   const { bookmarks, addBookmark: addBookmarkApi, removeBookmark } = useBookmarks(libraryItemId)
@@ -953,7 +954,6 @@ export function PlayerPage() {
   }
   const open = panel !== null
 
-  const [bookmarkQuery, setBookmarkQuery] = useState('')
   // Match the bookmark's name or its time as shown ("1:02:13").
   const bookmarkNeedle = bookmarkQuery.trim().toLowerCase()
   const shownBookmarks = bookmarkNeedle

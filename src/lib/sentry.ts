@@ -172,3 +172,13 @@ export function setSentryUser(userId: string | null): void {
 }
 
 export { Sentry }
+
+/**
+ * A page that crashed while rendering. The router's error screen catches these,
+ * so they never reach the global handler: report them from there. Route
+ * responses (a 404) are not faults and are left out.
+ */
+export function reportRouteError(error: unknown): void {
+  if (!(error instanceof Error)) return
+  Sentry.captureException(error, { tags: { source: 'route-error' } })
+}

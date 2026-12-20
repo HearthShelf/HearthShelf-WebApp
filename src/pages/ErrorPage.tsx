@@ -1,4 +1,6 @@
+import { useEffect } from 'react'
 import { useNavigate, useRouteError, isRouteErrorResponse } from 'react-router-dom'
+import { reportRouteError } from '@/lib/sentry'
 import { Button } from '@/components/ui/Button'
 import hearthBg from '@/assets/img/SittingInTheHearth.webp'
 
@@ -10,6 +12,10 @@ import hearthBg from '@/assets/img/SittingInTheHearth.webp'
 export function ErrorPage() {
   const navigate = useNavigate()
   const error = useRouteError()
+
+  useEffect(() => {
+    reportRouteError(error)
+  }, [error])
 
   // A real 404 is a route Response with status 404. A THROWN error (a page that
   // crashed while rendering) is NOT a Response - it must not masquerade as a 404,
