@@ -143,7 +143,7 @@ export const router = createBrowserRouter([
     children: [
       // Library surfaces - all scoped to the ambient active server.
       { path: '/', element: withShell(<HomePage />) },
-      { path: '/library', element: withShell(<LibraryPage />) },
+      { path: '/library/:tab?', element: withShell(<LibraryPage />) },
       { path: '/book/:itemId', element: withShell(<ItemDetailPage />) },
       { path: '/author/:authorId', element: withShell(<AuthorDetailPage />) },
       { path: '/series/:seriesId', element: withShell(<SeriesDetailPage />) },

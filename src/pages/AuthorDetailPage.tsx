@@ -116,7 +116,7 @@ export function AuthorDetailPage() {
         <button
           className="pill"
           style={{ marginBottom: 14 }}
-          onClick={() => navigate('/library?tab=authors')}
+          onClick={() => navigate('/library/authors')}
         >
           <Icon name="arrow_back" /> Authors
         </button>
@@ -158,7 +158,7 @@ export function AuthorDetailPage() {
       <button
         className="pill"
         style={{ marginBottom: 24 }}
-        onClick={() => navigate('/library?tab=authors')}
+        onClick={() => navigate('/library/authors')}
       >
         <Icon name="arrow_back" /> Authors
       </button>

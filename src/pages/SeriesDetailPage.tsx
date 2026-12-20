@@ -371,7 +371,7 @@ function SeriesDetail({ series, target }: { series: AbsSeries; target: AbsTarget
       <button
         className="pill"
         style={{ marginBottom: isMobile ? 16 : 24 }}
-        onClick={() => navigate('/library?tab=series')}
+        onClick={() => navigate('/library/series')}
       >
         <Icon name="arrow_back" /> Library
       </button>

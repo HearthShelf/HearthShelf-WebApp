@@ -1,5 +1,5 @@
 import { useState, useMemo, useEffect, type CSSProperties } from 'react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import {
   getAllLibraryItemsFull,
@@ -58,6 +58,8 @@ import { applyLibraryFilter, ratingKeyForItem, type LibrarySort } from '@hearths
 import { DuplicateEntriesCard } from '@/components/config/DuplicateEntriesCard'
 
 type Tab = 'books' | 'series' | 'authors' | 'narrators'
+const isTab = (v: string | null | undefined): v is Tab =>
+  v === 'books' || v === 'series' || v === 'authors' || v === 'narrators'
 type View = 'grid' | 'list'
 
 const VIEW_KEY = 'hearthshelf:libraryView'
@@ -107,12 +109,32 @@ export function LibraryPage() {
     localStorage.setItem(FILL_KEY, v ? '1' : '0')
   }
 
-  const tabParam = params.get('tab')
-  const [tab, setTab] = useState<Tab>(() =>
-    tabParam === 'series' || tabParam === 'authors' || tabParam === 'narrators'
-      ? tabParam
-      : 'books',
-  )
+  const { tab: tabSegment } = useParams()
+  const tab: Tab = isTab(tabSegment) ? tabSegment : 'books'
+  // The tab is part of the address (/library/series), not page state, so Back
+  // from a series or author returns to the tab it was opened from.
+  const tabBase = '/library'
+  const tabPath = (id: Tab) => (id === 'books' ? tabBase : `${tabBase}/${id}`)
+  const setTab = (id: Tab, opts?: { replace?: boolean }) => {
+    const search = params.toString()
+    navigate({ pathname: tabPath(id), search: search ? `?${search}` : '' }, opts)
+  }
+  // Older links carried the tab as ?tab=series; move it into the path.
+  const legacyTab = params.get('tab')
+  useEffect(() => {
+    if (!legacyTab) return
+    const rest = new URLSearchParams(params)
+    rest.delete('tab')
+    const search = rest.toString()
+    navigate(
+      {
+        pathname: tabPath(isTab(legacyTab) ? legacyTab : 'books'),
+        search: search ? `?${search}` : '',
+      },
+      { replace: true },
+    )
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [legacyTab])
   const [mSearch, setMSearch] = useState('')
   const [prog, setProg] = useState<ProgFilter>('all')
   // Unified "group|value" filter (genre/author/narrator/series/decade/...),
@@ -599,10 +621,10 @@ export function LibraryPage() {
   useEffect(() => {
     if (genreParam) {
       setFilter(`genres|${genreParam}`)
-      setTab('books')
+      if (tab !== 'books') setTab('books', { replace: true })
     } else if (narratorFilter) {
       setFilter(`narrators|${narratorFilter}`)
-      setTab('books')
+      if (tab !== 'books') setTab('books', { replace: true })
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [genreParam, narratorFilter])
