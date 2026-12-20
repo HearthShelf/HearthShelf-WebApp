@@ -25,6 +25,8 @@ import type {
   HSFinishedByResponse,
   HSFinishedByBulkResponse,
   HSListeningNowUser,
+  HSCoReader,
+  HSCoReadersResponse,
   HSListeningNowResponse,
   HSListeningNowBulkResponse,
   HSCompareResponse,
@@ -56,6 +58,8 @@ export const socialKeys = {
     ['social', 'finished-by-bulk', serverId, libraryItemIds] as const,
   listeningNow: (serverId: string, libraryItemId: string) =>
     ['social', 'listening-now', serverId, libraryItemId] as const,
+  coReaders: (serverId: string, libraryItemId: string) =>
+    ['social', 'co-readers', serverId, libraryItemId] as const,
   compare: (serverId: string, userId: string) => ['social', 'compare', serverId, userId] as const,
   profile: (serverId: string, userId: string) => ['social', 'profile', serverId, userId] as const,
 }
@@ -318,6 +322,26 @@ export async function getListeningNow(
     return { available: true, users: (data.users ?? []).map(mapListeningNowUser) }
   } catch {
     return LISTENING_NOW_UNAVAILABLE
+  }
+}
+
+/**
+ * Other people partway through one book (never the caller), with their
+ * position. Server-filtered by reading-list sharing. Degrades to empty.
+ */
+export async function getCoReaders(t: AbsTarget, libraryItemId: string): Promise<HSCoReader[]> {
+  const token = getAbsToken(t.serverId)
+  if (!token) return []
+  try {
+    const res = await fetch(
+      `${origin(t)}/hs/social/co-readers?libraryItemId=${encodeURIComponent(libraryItemId)}`,
+      { headers: { Authorization: `Bearer ${token}`, Accept: 'application/json' } },
+    )
+    if (!res.ok) return []
+    const data = (await res.json()) as Partial<HSCoReadersResponse>
+    return data.available === true && Array.isArray(data.readers) ? data.readers : []
+  } catch {
+    return []
   }
 }
 

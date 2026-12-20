@@ -22,6 +22,9 @@ import { ReturnPositionPill } from '@/components/player/ReturnPositionPill'
 import { Scrubber } from '@/components/player/Scrubber'
 import { TimelineMarkers } from '@/components/player/TimelineMarkers'
 import { PlayerClubCompanion } from '@/components/player/PlayerClubCompanion'
+import { ReaderProgressMarkers } from '@/components/social/ReaderProgressMarkers'
+import { PlayerPulseCard } from '@/components/player/PlayerPulseCard'
+import { PlayerCoReaders } from '@/components/player/PlayerCoReaders'
 import { useCarMode } from '@/hooks/useCarMode'
 import { useVisualViewportSize } from '@/hooks/useVisualViewportSize'
 import { useReturnPosition } from '@/hooks/useReturnPosition'
@@ -35,6 +38,7 @@ import { useItemsInProgress } from '@/hooks/useLibrary'
 import { getItemDetail, type AbsChapter, type AbsTarget } from '@/api/absLibrary'
 import { getNotes, notesKeys } from '@/api/absNotes'
 import { getClubs, getClubDetail, clubsKeys } from '@/api/absClubs'
+import { getCoReaders, socialKeys } from '@/api/absSocial'
 import {
   formatTimestamp,
   stripHtml,
@@ -42,10 +46,8 @@ import {
   queueLengthLabel,
 } from '@hearthshelf/core'
 import { Cover } from '@/components/shared/Cover'
-import { Avatar } from '@/components/common/Avatar'
 import { Icon } from '@/components/common/Icon'
 import cozyHearth from '@/assets/img/SittingInTheHearth.webp'
-import type { HSClubMember } from '@hearthshelf/core'
 
 // A chapter normalized to start/end seconds for the player's local math.
 interface Chap {
@@ -87,44 +89,6 @@ function OverflowTitle({ children }: { children: string }) {
       title={children}
     >
       <span ref={text}>{children}</span>
-    </div>
-  )
-}
-
-function ClubProgressMarkers({
-  members,
-  target,
-  size = 18,
-}: {
-  members: HSClubMember[]
-  target: AbsTarget
-  size?: number
-}) {
-  if (members.length === 0) return null
-  return (
-    <div className="club-progress-markers" aria-label="Book Club reader progress">
-      {members.map((member) => {
-        const ratio = member.isFinished
-          ? 1
-          : member.currentTime != null && member.duration != null && member.duration > 0
-            ? Math.max(0, Math.min(1, member.currentTime / member.duration))
-            : 0
-        return (
-          <span
-            key={member.userId}
-            className={member.listeningNow ? 'listening' : ''}
-            style={{ left: `${ratio * 100}%` }}
-            title={`${member.username} · ${Math.round(ratio * 100)}%`}
-          >
-            <Avatar
-              name={member.username || 'Reader'}
-              target={target}
-              userId={member.userId}
-              size={size}
-            />
-          </span>
-        )
-      })}
     </div>
   )
 }
@@ -641,6 +605,17 @@ export function PlayerPage() {
     refetchInterval: 30 * 1000,
   })
 
+  // Other people partway through this book, when no club of yours is reading
+  // it: the nudge to read together (PlayerCoReaders).
+  const { data: coReaders = [] } = useQuery({
+    queryKey: socialKeys.coReaders(target?.serverId ?? '', libraryItemId ?? ''),
+    queryFn: () => getCoReaders(target as AbsTarget, libraryItemId as string),
+    enabled: Boolean(target) && Boolean(libraryItemId) && myClubs !== undefined && !activeClubId,
+    staleTime: 60 * 1000,
+    refetchInterval: 60 * 1000,
+  })
+  const showCoReaders = !activeClubId && coReaders.length > 0
+
   const timelineMarkers = useMemo(() => {
     if (duration <= 0) return []
     const items: {
@@ -904,7 +879,7 @@ export function PlayerPage() {
           duration={duration}
           chapterIndex={ci}
           chapterCount={chapters.length}
-          members={clubDetail?.enabled ? clubDetail.members : undefined}
+          members={clubDetail?.enabled ? clubDetail.members : showCoReaders ? coReaders : undefined}
           markers={timelineMarkers}
           target={target ?? undefined}
           onOpenClub={
@@ -1076,7 +1051,18 @@ export function PlayerPage() {
               onSeek={(r) => seekClamp(r * duration)}
             />
             {clubDetail?.enabled && target && (
-              <ClubProgressMarkers members={clubDetail.members} target={target} />
+              <ReaderProgressMarkers
+                readers={clubDetail.members}
+                target={target}
+                label="Book Club reader progress"
+              />
+            )}
+            {showCoReaders && target && (
+              <ReaderProgressMarkers
+                readers={coReaders}
+                target={target}
+                label="Other readers' progress"
+              />
             )}
             <TimelineMarkers
               markers={timelineMarkers}
@@ -1152,24 +1138,27 @@ export function PlayerPage() {
         </div>
 
         {clubDetail?.enabled && (
-          <button
-            className={'p-club-pulse' + (panel === 'club' ? ' on' : '')}
+          <PlayerPulseCard
+            icon="groups"
+            kicker={`Reading with ${clubDetail.club.name}`}
+            title={
+              clubDetail.members.filter((member) => member.listeningNow).length > 0
+                ? `${clubDetail.members.filter((member) => member.listeningNow).length} listening now`
+                : `${clubDetail.members.length} readers · open the conversation`
+            }
+            badge={clubDetail.unreadCount}
+            on={panel === 'club'}
             onClick={() => togglePanel('club')}
-          >
-            <span className="p-club-pulse-icon">
-              <Icon name="groups" />
-            </span>
-            <span>
-              <small>Reading with {clubDetail.club.name}</small>
-              <strong>
-                {clubDetail.members.filter((member) => member.listeningNow).length > 0
-                  ? `${clubDetail.members.filter((member) => member.listeningNow).length} listening now`
-                  : `${clubDetail.members.length} readers · open the conversation`}
-              </strong>
-            </span>
-            {clubDetail.unreadCount > 0 && <b>{clubDetail.unreadCount}</b>}
-            <Icon name="chevron_right" />
-          </button>
+          />
+        )}
+        {showCoReaders && target && libraryItemId && (
+          <PlayerCoReaders
+            target={target}
+            readers={coReaders}
+            libraryItemId={libraryItemId}
+            bookTitle={title}
+            onToast={setToast}
+          />
         )}
 
         <div className="p-actions">

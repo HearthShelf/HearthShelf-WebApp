@@ -1,6 +1,9 @@
 import { useEffect, useRef } from 'react'
 import { useQuery } from '@tanstack/react-query'
-import { ReaderProgressMarkers, type ProgressReader } from '@/components/social/ReaderProgressMarkers'
+import {
+  ReaderProgressMarkers,
+  type ProgressReader,
+} from '@/components/social/ReaderProgressMarkers'
 import { getMe, type AbsTarget } from '@/api/absLibrary'
 import { formatTimestamp } from '@hearthshelf/core'
 import type { TimelineMarker } from '@hearthshelf/core'
