@@ -1,6 +1,7 @@
 import type { HSReaderProgress } from '@hearthshelf/core'
 import type { AbsTarget } from '@/api/absLibrary'
 import { Avatar } from '@/components/common/Avatar'
+import { Icon } from '@/components/common/Icon'
 
 export type ProgressReader = HSReaderProgress & { listeningNow?: boolean }
 
@@ -40,14 +41,19 @@ export function ReaderProgressMarkers({
   return (
     <div className={className} aria-label={label}>
       {readers.map((reader) => {
-        const ratio =
-          live?.userId && reader.userId === live.userId ? live.ratio : readerRatio(reader)
+        const isLive = !!live?.userId && reader.userId === live.userId
+        const ratio = isLive ? live.ratio : readerRatio(reader)
+        const finished = !isLive && !!reader.isFinished
         return (
           <span
             key={reader.userId}
-            className={reader.listeningNow ? 'listening' : ''}
+            className={finished ? 'finished' : reader.listeningNow ? 'listening' : ''}
             style={{ left: `${ratio * 100}%` }}
-            title={`${reader.username} · ${Math.round(ratio * 100)}%`}
+            title={
+              finished
+                ? `${reader.username} finished the book`
+                : `${reader.username} · ${Math.round(ratio * 100)}%`
+            }
           >
             <Avatar
               name={reader.username || 'Reader'}
@@ -55,6 +61,11 @@ export function ReaderProgressMarkers({
               userId={reader.userId}
               size={size}
             />
+            {finished && (
+              <i className="reader-done">
+                <Icon name="check" />
+              </i>
+            )}
           </span>
         )
       })}
