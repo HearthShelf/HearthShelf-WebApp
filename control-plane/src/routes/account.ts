@@ -40,6 +40,7 @@ import {
   writeAudit,
 } from '../lib/db'
 import { deleteAllMcpConnectionsForUser } from '../lib/mcpConnections'
+import { deleteContactLinks } from '../lib/contacts'
 import { uuid } from '../lib/ids'
 
 export const account = new Hono<{ Bindings: Env }>()
@@ -65,6 +66,7 @@ account.post('/account/delete', async (c) => {
     deleteEntitlement(c.env, user.userId),
     deleteAllDeviceHandlesForUser(c.env, user.userId),
     deleteAllMcpConnectionsForUser(c.env, user.userId),
+    deleteContactLinks(c.env, user.userId),
   ])
 
   // Crash reports used to be purged from our own log store here. That store is

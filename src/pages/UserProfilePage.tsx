@@ -11,6 +11,7 @@ import { Icon } from '@/components/common/Icon'
 import { LoadingSpinner } from '@/components/common/LoadingSpinner'
 import { ErrorState } from '@/components/common/ErrorState'
 import type { AbsTarget } from '@/api/absLibrary'
+import { ContactLinks } from '@/components/social/ContactLinks'
 
 // Compact "3h 20m" / "45m" from seconds. Matches StatsPage's tile formatting.
 function hmLabel(seconds: number): string {
@@ -382,6 +383,9 @@ export function UserProfilePage() {
             {Math.round(profile.target.secondsListened / 3600)}h listened &middot;{' '}
             {profile.target.booksFinished} books finished
           </p>
+          {profile.contacts && profile.contacts.length > 0 && (
+            <ContactLinks links={profile.contacts} />
+          )}
         </div>
       </div>
 

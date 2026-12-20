@@ -29,6 +29,7 @@ import { SearchSettings } from '@/components/settings/SearchSettings'
 import { CommunitySettings } from '@/components/settings/CommunitySettings'
 import { AccountAdvancedSettings, AccountSettings } from '@/components/settings/AccountSettings'
 import { NotificationSettings } from '@/components/settings/NotificationSettings'
+import { ContactLinksSettings } from '@/components/settings/ContactLinksSettings'
 import { SettingsSearch } from '@/components/settings/SettingsSearch'
 
 type Section =
@@ -41,6 +42,7 @@ type Section =
   | 'reading'
   | 'appearance'
   | 'notifications'
+  | 'contacts'
   | 'integrations'
   | 'aiApps'
   | 'search'
@@ -57,6 +59,7 @@ const NAV: { label: string; items: { id: Section; icon: string; label: string }[
       { id: 'account', icon: 'person', label: 'Account' },
       { id: 'appearance', icon: 'palette', label: 'Appearance' },
       { id: 'notifications', icon: 'notifications', label: 'Notifications' },
+      { id: 'contacts', icon: 'alternate_email', label: 'Contact links' },
     ],
   },
   {
@@ -164,6 +167,8 @@ export function AccountPage({ menuMode = false }: { menuMode?: boolean }) {
         return <AppearanceSettings />
       case 'notifications':
         return <NotificationSettings />
+      case 'contacts':
+        return <ContactLinksSettings />
       case 'aiApps':
         return <AiConnectionSettings />
       case 'integrations':

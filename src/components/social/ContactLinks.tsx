@@ -1,0 +1,41 @@
+import { contactAction, CONTACT_ICONS, CONTACT_LABELS, type HSContactLink } from '@hearthshelf/core'
+import { Icon } from '@/components/common/Icon'
+import { notify } from '@/lib/notify'
+
+/**
+ * "Find me elsewhere": the handles a listener chose to show on this server.
+ * Each chip opens the matching site. Discord can't open a profile from a
+ * username, so without a saved user id the chip copies the name and opens
+ * Discord, saying so.
+ */
+export function ContactLinks({ links }: { links: HSContactLink[] }) {
+  if (!links.length) return null
+  return (
+    <div className="contact-links" aria-label="Find me elsewhere">
+      {links.map((link) => {
+        const action = contactAction(link)
+        return (
+          <a
+            key={`${link.kind}|${link.value}`}
+            className="contact-chip"
+            href={action.href}
+            target={link.kind === 'email' ? undefined : '_blank'}
+            rel="noreferrer noopener"
+            title={`${CONTACT_LABELS[link.kind]}: ${action.display}`}
+            onClick={() => {
+              if (!action.copy) return
+              navigator.clipboard?.writeText(action.copy).then(
+                () => notify.success(action.hint || 'Copied'),
+                () => notify.info(`${CONTACT_LABELS[link.kind]}: ${action.copy}`),
+              )
+            }}
+          >
+            <Icon name={CONTACT_ICONS[link.kind]} />
+            <span className="contact-chip-kind">{CONTACT_LABELS[link.kind]}</span>
+            <span className="contact-chip-value">{action.display}</span>
+          </a>
+        )
+      })}
+    </div>
+  )
+}

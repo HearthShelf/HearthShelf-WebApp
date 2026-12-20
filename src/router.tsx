@@ -50,6 +50,7 @@ import { ErrorPage } from '@/pages/ErrorPage'
 import { CarPlayerHarness } from '@/pages/dev/CarPlayerHarness'
 import { RecentListensHarness } from '@/pages/dev/RecentListensHarness'
 import { UserProfileHarness } from '@/pages/dev/UserProfileHarness'
+import { ContactLinksHarness } from '@/pages/dev/ContactLinksHarness'
 import { LogViewHarness } from '@/pages/dev/LogViewHarness'
 import { PinEntryHarness } from '@/pages/dev/PinEntryHarness'
 import { MentionHarness } from '@/pages/dev/MentionHarness'
@@ -116,6 +117,7 @@ export const router = createBrowserRouter([
         { path: '/dev/car', element: <CarPlayerHarness /> },
         { path: '/dev/recent', element: <RecentListensHarness /> },
         { path: '/dev/profile', element: <UserProfileHarness /> },
+        { path: '/dev/contacts', element: <ContactLinksHarness /> },
         { path: '/dev/logs', element: <LogViewHarness /> },
         { path: '/dev/pin', element: <PinEntryHarness /> },
         { path: '/dev/mention', element: <MentionHarness /> },

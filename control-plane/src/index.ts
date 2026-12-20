@@ -34,6 +34,7 @@ import { account } from './routes/account'
 import { apps } from './routes/apps'
 import { share } from './routes/share'
 import { mcp } from './routes/mcp'
+import { contacts } from './routes/contacts'
 import { forwardLog } from './lib/logs'
 import { AuthUnavailableError } from './lib/betterAuth'
 import { isTransientD1Error, withD1Retry } from './lib/d1Retry'
@@ -86,6 +87,7 @@ app.route('/', telemetry)
 app.route('/', apps)
 app.route('/', share)
 app.route('/', mcp)
+app.route('/', contacts)
 
 app.notFound((c) => c.json({ error: 'not_found' }, 404))
 app.onError((err, c) => {

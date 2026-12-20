@@ -15,7 +15,11 @@
  */
 import { getAbsToken } from '@/lib/absTokens'
 import type { AbsTarget } from './absLibrary'
-import { COMMUNITY_CONFIG_FALLBACK, mapCommunityConfig } from '@hearthshelf/core'
+import {
+  COMMUNITY_CONFIG_FALLBACK,
+  mapCommunityConfig,
+  normalizeContactLinks,
+} from '@hearthshelf/core'
 import type {
   HSCommunityConfig,
   HSLeaderboardEntry,
@@ -459,6 +463,7 @@ interface RawProfile {
   yearsInReview?: HSProfileResponse['yearsInReview']
   finished?: RawProfileBook[]
   sharedCount?: number
+  contacts?: unknown
 }
 
 /**
@@ -539,6 +544,9 @@ export async function getProfile(t: AbsTarget, userId: string): Promise<ProfileR
         yearsInReview: data.yearsInReview,
         finished: (data.finished ?? []).map(mapProfileBook),
         sharedCount: data.sharedCount ?? 0,
+        // Re-cleaned here too: a chip's href comes from this, so nothing a box
+        // sends may become a link the shared grammar would refuse.
+        contacts: normalizeContactLinks(data.contacts),
       },
     }
   } catch {

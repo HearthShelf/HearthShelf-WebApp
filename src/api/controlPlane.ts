@@ -8,6 +8,7 @@
 import { CONTROL_PLANE_URL } from '@/lib/config'
 import { getAuthToken } from '@/lib/authToken'
 import type { LinkedServer } from '@/types/server'
+import type { HSContactLink, HSContactSettings } from '@hearthshelf/core'
 
 export class ApiError extends Error {
   status: number
@@ -649,4 +650,33 @@ export async function fetchMyShareLinks(): Promise<
 /** Revoke a link you created. */
 export async function deleteShareLink(id: string): Promise<void> {
   await request(`/share/${encodeURIComponent(id)}`, { method: 'DELETE' })
+}
+
+// --- Contact links ("find me elsewhere") -----------------------------------
+// One list per account, shown only on the linked servers the user switches on.
+// See control-plane/migrations/0021_contact_links.sql.
+
+/** My contact links and, per linked server, whether they show there. */
+export async function fetchContactSettings(): Promise<HSContactSettings> {
+  return request<HSContactSettings>('/account/contacts')
+}
+
+/** Replace my contact links. The control plane cleans them; the reply is what
+ *  it kept. */
+export async function saveContactLinks(links: HSContactLink[]): Promise<HSContactSettings> {
+  return request<HSContactSettings>('/account/contacts', {
+    method: 'PUT',
+    body: JSON.stringify({ links }),
+  })
+}
+
+/** Show or hide my contact links on one linked server. */
+export async function setContactShare(
+  serverId: string,
+  shared: boolean,
+): Promise<HSContactSettings> {
+  return request<HSContactSettings>(`/account/contacts/servers/${encodeURIComponent(serverId)}`, {
+    method: 'PUT',
+    body: JSON.stringify({ shared }),
+  })
 }

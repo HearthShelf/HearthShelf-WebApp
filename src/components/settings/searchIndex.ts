@@ -22,6 +22,23 @@ export type SettingEntry = {
 }
 
 export const SETTINGS_INDEX: SettingEntry[] = [
+  // ---- Contact links
+  {
+    section: 'contacts',
+    sectionLabel: 'Contact links',
+    icon: 'alternate_email',
+    title: 'Contact links',
+    desc: 'Where people can find you, like your Discord name.',
+    keywords: 'discord bluesky mastodon storygraph goodreads email website handle message dm reach me',
+  },
+  {
+    section: 'contacts',
+    sectionLabel: 'Contact links',
+    icon: 'alternate_email',
+    title: 'Show them on',
+    desc: 'Choose which servers can see your contact links.',
+    keywords: 'privacy hide share server visibility',
+  },
   // ---- Account
   {
     section: 'account',
