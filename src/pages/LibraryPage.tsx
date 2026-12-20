@@ -56,11 +56,25 @@ import { useRatings, useSetRating } from '@/hooks/useRatings'
 import { StarRating } from '@/components/common/StarRating'
 import { applyLibraryFilter, ratingKeyForItem, type LibrarySort } from '@hearthshelf/core'
 import { DuplicateEntriesCard } from '@/components/config/DuplicateEntriesCard'
+import { useUrlPrefs } from '@/hooks/useUrlPrefs'
 
 type Tab = 'books' | 'series' | 'authors' | 'narrators'
 const isTab = (v: string | null | undefined): v is Tab =>
   v === 'books' || v === 'series' || v === 'authors' || v === 'narrators'
 type View = 'grid' | 'list'
+
+// Address keys for the library's filters and sorts, with their defaults.
+const LIBRARY_PREFS = {
+  filter: 'all',
+  progress: 'all',
+  status: 'all',
+  done: 'all',
+  gaps: 'all',
+  sort: 'Title',
+  desc: '0',
+  seriesSort: 'Name',
+  peopleSort: 'Books',
+}
 
 const VIEW_KEY = 'hearthshelf:libraryView'
 const SCALE_KEY = 'hearthshelf:libraryScale'
@@ -136,21 +150,30 @@ export function LibraryPage() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [legacyTab])
   const [mSearch, setMSearch] = useState('')
-  const [prog, setProg] = useState<ProgFilter>('all')
-  // Unified "group|value" filter (genre/author/narrator/series/decade/...),
-  // seeded from URL params for deep links into a genre or narrator.
-  const [filter, setFilter] = useState<string>(() => {
-    if (genreParam) return `genres|${genreParam}`
-    if (narratorFilter) return `narrators|${narratorFilter}`
-    return 'all'
-  })
-  const [sort, setSort] = useState<LibrarySort>('Title')
-  const [desc, setDesc] = useState(false)
+  // Filters and sorts live in the address (bookmarkable) and are remembered
+  // in the browser - see useUrlPrefs.
+  const prefs = useUrlPrefs(LIBRARY_PREFS, 'hearthshelf:libraryPrefs')
+  const prog = prefs.get('progress') as ProgFilter
+  const setProg = (v: ProgFilter) => prefs.set('progress', v)
+  // Unified "group|value" filter (genre/author/narrator/series/decade/...).
+  // Old deep links (?genre=, ?narrator=) are folded into it below.
+  const filter =
+    (genreParam && `genres|${genreParam}`) ||
+    (narratorFilter && `narrators|${narratorFilter}`) ||
+    prefs.get('filter')
+  const setFilter = (v: string) => prefs.set('filter', v)
+  const sort = prefs.get('sort') as LibrarySort
+  const setSort = (v: LibrarySort) => prefs.set('sort', v)
+  const desc = prefs.get('desc') === '1'
+  const setDesc = (v: boolean) => prefs.set('desc', v ? '1' : '0')
   // Hidden = dismissed from shelves/queue (ABS ids). Following = a series follow
   // that recorded its ABS series id. Both stack with the filters above.
-  const [status, setStatus] = useState<StatusFilter>('all')
-  const [seriesDone, setSeriesDone] = useState<SeriesDoneFilter>('all')
-  const [seriesGap, setSeriesGap] = useState<SeriesGapFilter>('all')
+  const status = prefs.get('status') as StatusFilter
+  const setStatus = (v: StatusFilter) => prefs.set('status', v)
+  const seriesDone = prefs.get('done') as SeriesDoneFilter
+  const setSeriesDone = (v: SeriesDoneFilter) => prefs.set('done', v)
+  const seriesGap = prefs.get('gaps') as SeriesGapFilter
+  const setSeriesGap = (v: SeriesGapFilter) => prefs.set('gaps', v)
   const [view, setView] = useState<View>(() => {
     const v = localStorage.getItem(VIEW_KEY)
     return v === 'list' ? 'list' : 'grid'
@@ -162,8 +185,10 @@ export function LibraryPage() {
   const [selected, setSelected] = useState<Set<string>>(() => new Set())
   const [batchEditing, setBatchEditing] = useState(false)
   const [batchAdding, setBatchAdding] = useState(false)
-  const [sSort, setSSort] = useState<'Name' | 'Books'>('Name')
-  const [pSort, setPSort] = useState<'Name' | 'Books'>('Books')
+  const sSort = prefs.get('seriesSort') as 'Name' | 'Books'
+  const setSSort = (v: 'Name' | 'Books') => prefs.set('seriesSort', v)
+  const pSort = prefs.get('peopleSort') as 'Name' | 'Books'
+  const setPSort = (v: 'Name' | 'Books') => prefs.set('peopleSort', v)
   const [personSel, setPersonSel] = useState<Set<string>>(new Set())
   const [personEditing, setPersonEditing] = useState<Person | null>(null)
   const [personDeleting, setPersonDeleting] = useState<Person[] | null>(null)
@@ -621,9 +646,11 @@ export function LibraryPage() {
   useEffect(() => {
     if (genreParam) {
       setFilter(`genres|${genreParam}`)
+      prefs.drop('genre')
       if (tab !== 'books') setTab('books', { replace: true })
     } else if (narratorFilter) {
       setFilter(`narrators|${narratorFilter}`)
+      prefs.drop('narrator')
       if (tab !== 'books') setTab('books', { replace: true })
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -750,7 +777,7 @@ export function LibraryPage() {
                 sort={sort}
                 desc={desc}
                 setSort={setSort}
-                toggleDesc={() => setDesc((d) => !d)}
+                toggleDesc={() => setDesc(!desc)}
               />
               {(filter !== 'all' || prog !== 'all') && (
                 <button className="pill pill-sm" onClick={clearFilters} title="Clear all filters">
@@ -807,7 +834,7 @@ export function LibraryPage() {
               sort={sort}
               setSort={setSort}
               desc={desc}
-              toggleDesc={() => setDesc((d) => !d)}
+              toggleDesc={() => setDesc(!desc)}
               altSort={tab === 'series' ? sSort : pSort}
               setAltSort={tab === 'series' ? setSSort : setPSort}
               onClear={clearFilters}
