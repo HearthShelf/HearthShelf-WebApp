@@ -27,7 +27,7 @@ import {
   type LeaderboardWindow,
 } from '@hearthshelf/core'
 import { Cover, tintFor } from '@/components/shared/Cover'
-import { RecapShare } from '@/components/stats/RecapShare'
+import { RecapShareButton } from '@/components/stats/RecapShare'
 import { itemCoverUrl } from '@/api/absLibrary'
 import { Avatar } from '@/components/common/Avatar'
 import { Icon } from '@/components/common/Icon'
@@ -407,9 +407,14 @@ export function StatsPage() {
 
   return (
     <div className="page fade-in">
-      <div className="page-head">
-        <div className="eyebrow">Insights</div>
-        <h1 className="title-xl">Your stats</h1>
+      <div className="page-head" style={{ display: 'flex', alignItems: 'flex-end', gap: 12 }}>
+        <div style={{ marginRight: 'auto' }}>
+          <div className="eyebrow">Insights</div>
+          <h1 className="title-xl">Your stats</h1>
+        </div>
+        {recapInputs && (
+          <RecapShareButton days={recapInputs.days} finished={recapInputs.finished} loadCover={loadCover} />
+        )}
       </div>
 
       <YearReview />
@@ -425,13 +430,6 @@ export function StatsPage() {
           across {bookCount} {bookCount === 1 ? 'book' : 'books'}
         </div>
       </div>
-
-      {recapInputs && (
-        <>
-          <SectionHead icon="ios_share" title="Share your listening" />
-          <RecapShare days={recapInputs.days} finished={recapInputs.finished} loadCover={loadCover} />
-        </>
-      )}
 
       <div className="stat-tiles">
         <div className="tile">
