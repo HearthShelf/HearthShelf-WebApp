@@ -26,6 +26,7 @@ const ERROR_COPY: Record<string, string> = {
   probe_failed: "Couldn't reach your server from the outside. Check that its port is open.",
   network: 'Network error. Check your connection and try again.',
   abs_unreachable: "Couldn't reach your server. Make sure it's running and try again.",
+  server_unreachable: "Your server isn't answering. It may be switched off or out of reach.",
   abs_list_failed: 'Your server returned an error. Try again in a moment.',
   abs_rejected: 'Your server rejected the change. Try again in a moment.',
 

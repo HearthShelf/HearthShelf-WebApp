@@ -89,6 +89,41 @@ export function reportSessionExpired(path: string): void {
   })
 }
 
+/**
+ * Send a named problem. `captureMessage` titles an issue after the minified
+ * function that called it ("nS", "Kv"), which says nothing in a list; a named
+ * error puts the name and message there instead. `group` keeps one issue per
+ * cause.
+ */
+function reportProblem(
+  name: string,
+  message: string,
+  group: string[],
+  context: { tags: Record<string, string | undefined>; extra: Record<string, unknown> },
+): void {
+  const err = new Error(message)
+  err.name = name
+  Sentry.captureException(err, { level: 'warning', fingerprint: [name, ...group], ...context })
+}
+
+/** Report that a server answered but would not connect this user. */
+export function reportConnectFailure(info: {
+  serverId: string
+  serverUrl: string
+  error: string
+}): void {
+  if (!DSN) return
+  // The browser's own network wording would be dropped as noise (see isNoise),
+  // but a server that answers and still cannot be read is a real fault.
+  const reason = /failed to fetch|networkerror|load failed/i.test(info.error)
+    ? 'reply blocked or lost'
+    : info.error
+  reportProblem('ServerConnectFailure', reason, [reason], {
+    tags: { auth_flow: 'server_connect', connect_reason: reason.slice(0, 190) },
+    extra: { ...info },
+  })
+}
+
 let reportedMissingToken = false
 
 /**
@@ -139,8 +174,9 @@ export function reportPlaybackFailure(info: {
   }
   // The error and codec support go in tags (short, searchable, shown in issue
   // lists) as well as extra, so they are readable without opening the event.
-  Sentry.captureMessage('Audio could not be played', {
-    level: 'warning',
+  const status = info.probe?.status.match(/^\d{3}/)?.[0]
+  const cause = status ? `HTTP ${status}` : 'no response'
+  reportProblem('PlaybackFailure', `${info.stage} file, ${cause}`, [info.stage, cause], {
     tags: {
       playback_stage: info.stage,
       media_error: (info.mediaError ?? 'timeout').slice(0, 190),

@@ -51,7 +51,9 @@ export function ActiveServerMediaUI({ children }: { children: ReactNode }) {
           <p className="t-muted mx-auto mt-2 max-w-sm text-[13px]">
             {error?.includes('not_paired')
               ? "This server hasn't finished connecting to HearthShelf yet."
-              : 'We could not sign you in to this server. Please try again.'}
+              : error === 'server_unreachable'
+                ? "It isn't answering. It may be switched off, or out of reach from where you are."
+                : 'We could not sign you in to this server. Please try again.'}
           </p>
           <div className="mt-5">
             <Button onClick={connect}>Try again</Button>

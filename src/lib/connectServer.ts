@@ -14,6 +14,49 @@
 import { setAbsToken } from './absTokens'
 import { mintGrant } from '@/api/controlPlane'
 
+/** The server's address did not answer: it is off, or not reachable from here. */
+export class ServerUnreachableError extends Error {
+  constructor() {
+    super('server_unreachable')
+    this.name = 'ServerUnreachableError'
+  }
+}
+
+const ANSWER_TIMEOUT_MS = 8000
+
+/** Whether anything answers at `origin`. An opaque request succeeds even when
+ *  the browser would refuse to let us read the reply, so this tells a server
+ *  that is down apart from one whose replies are being blocked. */
+async function answers(origin: string): Promise<boolean> {
+  try {
+    await fetch(`${origin}/hs/runtime`, {
+      mode: 'no-cors',
+      cache: 'no-store',
+      signal: AbortSignal.timeout(ANSWER_TIMEOUT_MS),
+    })
+    return true
+  } catch {
+    return false
+  }
+}
+
+async function postGrant(origin: string, grant: string): Promise<Response> {
+  const post = () =>
+    fetch(`${origin}/hs/hosted/connect`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ grant }),
+    })
+  try {
+    return await post()
+  } catch {
+    if (!(await answers(origin))) throw new ServerUnreachableError()
+    // It is up, so the first try hit a passing drop: once more. A second
+    // failure is a real fault (a blocked reply) and keeps its own error.
+    return await post()
+  }
+}
+
 // Dedupe concurrent connects to the same server (e.g. two components mounting,
 // or an auto-connect racing a manual one).
 const inflight = new Map<string, Promise<string>>()
@@ -21,7 +64,8 @@ const inflight = new Map<string, Promise<string>>()
 /**
  * Connect to one server and resolve with its ABS access token (also stored in
  * absTokens). `serverUrl` is the server's public origin. Throws on a failed grant
- * mint or a server-side connect rejection.
+ * mint or a server-side connect rejection, and ServerUnreachableError when the
+ * server does not answer.
  */
 export function connectServer(serverId: string, serverUrl: string): Promise<string> {
   const existing = inflight.get(serverId)
@@ -35,11 +79,7 @@ export function connectServer(serverId: string, serverUrl: string): Promise<stri
     // 2. Hand it to the server's own backend, which verifies it offline and
     //    returns a per-user ABS token. Cross-origin POST; the server allows the
     //    app origin via CORS.
-    const res = await fetch(`${origin}/hs/hosted/connect`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ grant }),
-    })
+    const res = await postGrant(origin, grant)
     if (!res.ok) {
       let detail = res.statusText
       try {

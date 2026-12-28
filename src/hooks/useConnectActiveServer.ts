@@ -24,10 +24,10 @@
  * it. One module-level store, one subscription, one truth.
  */
 import { useCallback, useEffect, useSyncExternalStore } from 'react'
-import { connectServer } from '@/lib/connectServer'
+import { connectServer, ServerUnreachableError } from '@/lib/connectServer'
 import { hasAbsToken } from '@/lib/absTokens'
 import { useActiveServer } from '@/hooks/useActiveServer'
-import { authBreadcrumb, Sentry } from '@/lib/sentry'
+import { authBreadcrumb, reportConnectFailure } from '@/lib/sentry'
 
 export type ConnectState = 'idle' | 'connecting' | 'connected' | 'error'
 
@@ -82,11 +82,16 @@ export function useConnectActiveServer() {
       // Reported, not just shown: this state replaces EVERY page with one panel,
       // so from the outside it looks like navigation is broken. Without a
       // report the only evidence is a user saying "the URL changes but the
-      // page does not", which is what happened.
-      Sentry.captureMessage('server connect failed', {
-        level: 'warning',
-        tags: { auth_flow: 'server_connect' },
-        extra: { serverId: target.serverId, serverUrl: target.serverUrl, error: message },
+      // page does not", which is what happened. A home server that is switched
+      // off is not a fault in the app, and the panel already says so.
+      if (e instanceof ServerUnreachableError) {
+        authBreadcrumb('server unreachable', { serverId: target.serverId })
+        return
+      }
+      reportConnectFailure({
+        serverId: target.serverId,
+        serverUrl: target.serverUrl,
+        error: message,
       })
     }
   }, [target])
