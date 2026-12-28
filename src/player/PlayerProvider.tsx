@@ -39,7 +39,8 @@ import {
 import { recordLocalSession, flushPendingProgress } from '@/player/pendingProgress'
 import { absMediaUrl } from '@/api/absClient'
 import { reportPlaybackFailure } from '@/lib/sentry'
-import { probeMedia } from '@/lib/mediaProbe'
+import { probeMedia, type MediaProbe } from '@/lib/mediaProbe'
+import { notify } from '@/lib/notify'
 
 /** Auto-dismiss the player after this long continuously PAUSED, to release the
  *  open ABS session and the tab's audio graph (memory watchdog, not a session
@@ -49,6 +50,17 @@ const IDLE_DISMISS_MS = 6 * 60 * 60 * 1000
 // recompute fires. Long enough to ignore an accidental tap you back out of,
 // short enough that up-next isn't stale for long after a legit book change.
 const QUEUE_RECOMPUTE_COOLDOWN_SEC = 120
+
+/** What to tell the listener when a book's own file will not play. */
+function playbackFailedMessage(title: string, probe: MediaProbe | null): string {
+  if (probe?.status.startsWith('404')) {
+    return `"${title}" can't play because its audio file is missing from the server.`
+  }
+  if (probe?.status.startsWith('fetch failed')) {
+    return `"${title}" stopped because the server couldn't be reached. Check your connection.`
+  }
+  return `"${title}" couldn't be played.`
+}
 
 /**
  * App-level playback. The <audio> elements live here (via useAudioPlayer), so a
@@ -313,9 +325,13 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
               ? ('part-retry' as const)
               : ('part' as const),
         }
-        // Look at what the same URL actually returns, then report both.
-        if (url) void probeMedia(url).then((probe) => reportPlaybackFailure({ ...report, probe }))
-        else reportPlaybackFailure(report)
+        // Look at what the same URL actually returns, then report both. With no
+        // other file to fall back on the book just stops, so say why.
+        void (async () => {
+          const probe = url ? await probeMedia(url) : null
+          reportPlaybackFailure({ ...report, ...(probe ? { probe } : {}) })
+          if (report.stage === 'original') notify.error(playbackFailedMessage(failed.title, probe))
+        })()
       }
       setNow((cur) => {
         if (!cur?.fallbackTracks?.length) return cur
