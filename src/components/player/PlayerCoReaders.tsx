@@ -1,13 +1,13 @@
 /**
  * "Also reading this": shown on the player when other people on the server are
- * partway through the playing book, or finished it recently, and no club of
+ * partway through the playing book, or have finished it, and no club of
  * yours is reading it. Opens a small dialog to start a club with the people
  * still reading, or to open anyone's profile.
  */
 import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import type { HSCoReader } from '@hearthshelf/core'
+import { joinNames, type HSCoReader } from '@hearthshelf/core'
 import type { AbsTarget } from '@/api/absLibrary'
 import { createClub, inviteClubUsers } from '@/api/absClubs'
 import { Avatar } from '@/components/common/Avatar'
@@ -17,12 +17,6 @@ import { readerRatio } from '@/components/social/ReaderProgressMarkers'
 import { PlayerPulseCard } from '@/components/player/PlayerPulseCard'
 
 const CLUB_NAME_MAX = 120
-
-export function joinNames(names: string[]): string {
-  if (names.length <= 1) return names[0] ?? ''
-  if (names.length === 2) return `${names[0]} and ${names[1]}`
-  return `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`
-}
 
 export function PlayerCoReaders({
   target,
