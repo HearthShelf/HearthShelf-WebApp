@@ -1,6 +1,6 @@
 import { YearReview } from '@/yearReview/YearReview'
 import { useCallback, useMemo, useState } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { Link, useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { useActiveServer } from '@/hooks/useActiveServer'
 import { useSettingsStore } from '@/store/settingsStore'
@@ -115,6 +115,7 @@ interface StatsVM {
   mostListened: { id: string; title: string; author: string; narrator: string; timeSec: number }[]
   bookCount: number
   dayStreak: number
+  booksFinished: number | null
   booksThisYear: number | null
   sessionCount: number | null
   highlights: HSStatsHighlights | null
@@ -131,6 +132,7 @@ function vmFromHs(s: HSListeningStats): StatsVM {
     mostListened: s.mostListened,
     bookCount: s.mostListened.length,
     dayStreak: s.dayStreak,
+    booksFinished: s.booksFinished,
     booksThisYear: s.booksThisYear,
     sessionCount: s.sessionCount,
     highlights: s.highlights ?? null,
@@ -158,6 +160,7 @@ function vmFromFallback(s: ListeningStatsFull): StatsVM {
     })),
     bookCount: s.items.length,
     dayStreak: 0,
+    booksFinished: null,
     booksThisYear: null,
     sessionCount: null,
     highlights: null,
@@ -413,7 +416,11 @@ export function StatsPage() {
           <h1 className="title-xl">Your stats</h1>
         </div>
         {recapInputs && (
-          <RecapShareButton days={recapInputs.days} finished={recapInputs.finished} loadCover={loadCover} />
+          <RecapShareButton
+            days={recapInputs.days}
+            finished={recapInputs.finished}
+            loadCover={loadCover}
+          />
         )}
       </div>
 
@@ -439,14 +446,27 @@ export function StatsPage() {
           <div className="t-num">{bookCount}</div>
           <div className="t-cap">Books listened</div>
         </div>
+        {stats.booksFinished != null && (
+          <Link className="tile tile-link" to="/finished">
+            <div className="t-ico">
+              <Icon name="check_circle" />
+            </div>
+            <div className="t-num">{stats.booksFinished}</div>
+            <div className="t-cap">
+              Books finished <Icon name="chevron_right" />
+            </div>
+          </Link>
+        )}
         {stats.booksThisYear != null && (
-          <div className="tile">
+          <Link className="tile tile-link" to={`/finished?year=${new Date().getFullYear()}`}>
             <div className="t-ico">
               <Icon name="event_available" />
             </div>
             <div className="t-num">{stats.booksThisYear}</div>
-            <div className="t-cap">Books this year</div>
-          </div>
+            <div className="t-cap">
+              Finished this year <Icon name="chevron_right" />
+            </div>
+          </Link>
         )}
         <div className="tile">
           <div className="t-ico">
@@ -1001,7 +1021,9 @@ function GoalCard({
               ) : (
                 <>
                   <div className="goal-headline">
-                    {done} of {goal} books this year
+                    <Link to={`/finished?year=${new Date().getFullYear()}`}>
+                      {done} of {goal} books this year
+                    </Link>
                   </div>
                   <div className={'goal-pace goal-pace-' + pace.tone}>{pace.text}</div>
                   {remaining > 0 && (

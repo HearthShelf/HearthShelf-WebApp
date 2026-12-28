@@ -1,4 +1,5 @@
-import type { ABSListeningStats, ABSMeResponse } from '@hearthshelf/core'
+import { withoutUncounted, type ABSListeningStats, type ABSMeResponse } from '@hearthshelf/core'
+import { getUncounted } from '@/api/absCompletions'
 import { absGet } from '@/api/absClient'
 import { itemCoverUrl, type AbsTarget } from '@/api/absLibrary'
 import { getStatsHistory } from '@/api/absStats'
@@ -11,11 +12,12 @@ export function useReviewTarget() {
   return useActiveServer().target
 }
 export async function loadYears(t: AbsTarget) {
-  const [me, stats, history, ratings] = await Promise.all([
+  const [me, stats, history, ratings, uncounted] = await Promise.all([
     absGet<ABSMeResponse>(t, '/api/me'),
     absGet<ABSListeningStats>(t, '/api/me/listening-stats'),
     getStatsHistory(t, 'all'),
     getRatings(t).catch(() => ({})),
+    getUncounted(t),
   ])
   const profile = await getProfile(t, me.id)
   const days = {
@@ -24,7 +26,7 @@ export async function loadYears(t: AbsTarget) {
   }
   return buildYears(
     { ...stats, days },
-    me.mediaProgress,
+    withoutUncounted(me.mediaProgress, uncounted),
     ratings,
     profile.status === 'ok' ? profile.profile : undefined,
   )
