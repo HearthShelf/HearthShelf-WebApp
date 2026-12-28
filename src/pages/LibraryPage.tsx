@@ -54,7 +54,12 @@ import { useDismissalsStore } from '@/store/dismissalsStore'
 import { useFollowedAbsSeriesIds } from '@/hooks/useSubscriptions'
 import { useRatings, useSetRating } from '@/hooks/useRatings'
 import { StarRating } from '@/components/common/StarRating'
-import { applyLibraryFilter, ratingKeyForItem, type LibrarySort } from '@hearthshelf/core'
+import {
+  applyLibraryFilter,
+  ebookFormatOf,
+  ratingKeyForItem,
+  type LibrarySort,
+} from '@hearthshelf/core'
 import { DuplicateEntriesCard } from '@/components/config/DuplicateEntriesCard'
 import { useUrlPrefs } from '@/hooks/useUrlPrefs'
 
@@ -1003,7 +1008,15 @@ export function LibraryPage() {
                               }
                             />
                             <div style={{ minWidth: 0 }}>
-                              <div className="ll-title">{m.title}</div>
+                              <div className="ll-title">
+                                {m.title}
+                                {ebookFormatOf(b) && (
+                                  <span className="ll-ebook" title={`${ebookFormatOf(b)} ebook`}>
+                                    <Icon name="auto_stories" fill />
+                                    {ebookFormatOf(b)}
+                                  </span>
+                                )}
+                              </div>
                               <div className="ll-sub">
                                 {m.authorName}
                                 {m.narratorName && ` · ${m.narratorName}`}
