@@ -838,6 +838,7 @@ export function PlayerPage() {
     // divided by the scale or it covers only part of the screen.
     const carVw = vv.width ? Math.ceil(vv.width / carScale) : 0
     const carVh = vv.height ? Math.ceil(vv.height / carScale) : 0
+    const dock = panel !== 'reader' || !target ? null : carVh > carVw ? 'stacked' : 'side'
     return (
       <div
         className="player car-mode hearth-bg"
@@ -871,7 +872,21 @@ export function PlayerPage() {
           position={pos}
           rate={speed}
           suppressed={clubChatOpen}
+          docked={dock !== null}
         />
+        {dock && target && (
+          <div
+            className={`car-reader-layer dock-${dock}` + (carIdleFade.faded ? ' faded' : '')}
+            onPointerDown={carIdleFade.wake}
+          >
+            <ReadAlongPanel
+              target={target}
+              itemId={libraryItemId}
+              onClose={() => setPanel(null)}
+              onActivity={carIdleFade.wake}
+            />
+          </div>
+        )}
         {returnPos.returnPosition !== null && (
           <div className="car-return-pill">
             <ReturnPositionPill
@@ -907,6 +922,8 @@ export function PlayerPage() {
           wake={carIdleFade.wake}
           tick={carIdleFade.tick}
           canReadAlong={canReadAlong}
+          dock={dock}
+          onToggleReading={() => setPanel((p) => (p === 'reader' ? null : 'reader'))}
           target={target ?? undefined}
           clubDetail={clubDetail?.enabled ? clubDetail : undefined}
           openClubSignal={openClubSignal}

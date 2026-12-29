@@ -21,6 +21,7 @@ export function CarCommentAlert({
   position,
   rate,
   suppressed = false,
+  docked = false,
 }: {
   markers: TimelineMarker[]
   position: number
@@ -30,6 +31,8 @@ export function CarCommentAlert({
   /** Hidden while the club chat is open: the countdown is a nudge toward the
    *  conversation, and the conversation is already on screen. */
   suppressed?: boolean
+  /** The player is docked beside the book, over this card's usual corner. */
+  docked?: boolean
 }) {
   const next = useMemo(() => {
     let soonest: { timeSec: number; count: number; locked: boolean } | null = null
@@ -53,7 +56,11 @@ export function CarCommentAlert({
   const secondsAway = rate > 0 ? bookSecondsAway / rate : bookSecondsAway
 
   return (
-    <div className="car-comment-alert" role="status" aria-live="polite">
+    <div
+      className={'car-comment-alert' + (docked ? ' docked' : '')}
+      role="status"
+      aria-live="polite"
+    >
       <Icon name={next.locked ? 'lock' : 'chat_bubble'} fill />
       <div className="cca-copy">
         <strong>

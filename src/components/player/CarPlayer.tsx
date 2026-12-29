@@ -24,6 +24,10 @@ interface Chap {
   title: string
 }
 
+/** Where the card sits while the book is open next to it: beside the page, or
+ *  under it on an upright screen. */
+export type CarDock = 'side' | 'stacked'
+
 type Sheet = 'more' | 'speed' | 'sleep' | 'chapters' | 'recent' | 'club' | null
 
 /**
@@ -55,6 +59,8 @@ export function CarPlayer({
   wake,
   tick,
   canReadAlong,
+  dock = null,
+  onToggleReading,
   target,
   clubDetail,
   onToast,
@@ -89,6 +95,10 @@ export function CarPlayer({
   /** Whether this book has an epub the in-browser reader can open. False hides
    * the "Read along" action, which would otherwise dead-end. */
   canReadAlong: boolean
+  /** Set while the book is open beside the player. The card is then placed by
+   *  the layout; the spot it was dragged to comes back when the book closes. */
+  dock?: CarDock | null
+  onToggleReading: () => void
   tick: () => void
   target?: AbsTarget
   clubDetail?: HSClubDetail
@@ -126,7 +136,7 @@ export function CarPlayer({
   const vv = useVisualViewportSize()
   const keyboardInset = useKeyboardInset()
   const visibleBottom = ((vv.height || window.innerHeight) - keyboardInset) / carScale
-  const overlap = keyboardInset > 0 ? Math.max(0, rect.y + rect.h - visibleBottom) : 0
+  const overlap = !dock && keyboardInset > 0 ? Math.max(0, rect.y + rect.h - visibleBottom) : 0
   const liftedY = Math.max(0, rect.y - overlap)
 
   const chSpan = Math.max(1, cur.end - cur.start)
@@ -187,20 +197,29 @@ export function CarPlayer({
 
   return (
     <div
-      className={'car-card' + (dragging ? ' dragging' : '') + (faded ? ' faded' : '')}
-      style={{
-        left: rect.x,
-        top: liftedY,
-        width: rect.w,
-        // While the keyboard is up the card can't be taller than what's left of
-        // the screen, or the composer at its bottom is still out of reach.
-        height: overlap > 0 ? Math.min(rect.h, visibleBottom) : rect.h,
-      }}
+      className={
+        'car-card' +
+        (dragging ? ' dragging' : '') +
+        (faded ? ' faded' : '') +
+        (dock ? ` docked dock-${dock}` : '')
+      }
+      style={
+        dock
+          ? undefined
+          : {
+              left: rect.x,
+              top: liftedY,
+              width: rect.w,
+              // While the keyboard is up the card can't be taller than what's left of
+              // the screen, or the composer at its bottom is still out of reach.
+              height: overlap > 0 ? Math.min(rect.h, visibleBottom) : rect.h,
+            }
+      }
       onPointerDown={wake}
       onKeyDown={wake}
     >
       {/* Drag handle / header - hidden when faded. */}
-      <div className="car-head" onPointerDown={onDragHandlePointerDown}>
+      <div className="car-head" onPointerDown={dock ? undefined : onDragHandlePointerDown}>
         <span className="car-grip" aria-hidden>
           <Icon name="drag_indicator" />
         </span>
@@ -213,6 +232,21 @@ export function CarPlayer({
         <div onPointerDown={(e) => e.stopPropagation()}>
           <SyncStatusPill />
         </div>
+        {canReadAlong && (
+          <button
+            className={'car-icon-btn' + (dock ? ' on' : '')}
+            title={dock ? 'Close the book' : 'Read along'}
+            aria-label={dock ? 'Close the book' : 'Read along'}
+            aria-pressed={Boolean(dock)}
+            onPointerDown={(e) => e.stopPropagation()}
+            onClick={() => {
+              wake()
+              onToggleReading()
+            }}
+          >
+            <Icon name="menu_book" fill={Boolean(dock)} />
+          </button>
+        )}
         <button
           className="car-icon-btn"
           title="Exit car mode"
@@ -415,10 +449,10 @@ export function CarPlayer({
                   className="car-more-item"
                   onClick={() => {
                     setSheet(null)
-                    navigate(`/reader/${libraryItemId}`)
+                    onToggleReading()
                   }}
                 >
-                  <Icon name="menu_book" /> Read along
+                  <Icon name="menu_book" /> {dock ? 'Close the book' : 'Read along'}
                 </button>
               )}
               <button className="car-more-item" onClick={onExit}>

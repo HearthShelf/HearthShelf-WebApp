@@ -165,6 +165,7 @@ export function CarPlayerHarness() {
   const [pos, setPos] = useState(3600 + 600)
   const [openClubSignal, setOpenClubSignal] = useState(0)
   const [clubChatOpen, setClubChatOpen] = useState(false)
+  const [docked, setDocked] = useState(false)
   // Always-on in the harness so the pill's drag-to-dismiss can be exercised
   // without staging a real backwards seek.
   const [returnAt, setReturnAt] = useState<number | null>(5400)
@@ -252,6 +253,8 @@ export function CarPlayerHarness() {
             wake={idleFade.wake}
             tick={idleFade.tick}
             canReadAlong
+            dock={docked ? 'side' : null}
+            onToggleReading={() => setDocked((d) => !d)}
             clubDetail={CLUB}
             target={STUB_TARGET}
             openClubSignal={openClubSignal}

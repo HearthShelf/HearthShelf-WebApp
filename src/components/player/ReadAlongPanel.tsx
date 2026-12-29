@@ -11,11 +11,13 @@ interface ReadAlongPanelProps {
   target: AbsTarget
   itemId: string
   onClose: () => void
+  /** The page was touched, including inside the book's own frame. */
+  onActivity?: () => void
 }
 
 /** The player's Read along panel: the book itself when it can follow the audio,
  *  otherwise a way to open it in the reader. */
-export function ReadAlongPanel({ target, itemId, onClose }: ReadAlongPanelProps) {
+export function ReadAlongPanel({ target, itemId, onClose, onActivity }: ReadAlongPanelProps) {
   const navigate = useNavigate()
   // The same question the reader asks, so opening it does not ask again.
   const { data: timings, isPending } = useQuery({
@@ -27,7 +29,7 @@ export function ReadAlongPanel({ target, itemId, onClose }: ReadAlongPanelProps)
   if (timings) {
     return (
       <div className="pp-inner pp-reader">
-        <ReaderPage itemId={itemId} inline onClose={onClose} />
+        <ReaderPage itemId={itemId} inline onClose={onClose} onActivity={onActivity} />
       </div>
     )
   }

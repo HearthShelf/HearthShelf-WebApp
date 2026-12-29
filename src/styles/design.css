@@ -5429,6 +5429,140 @@
   pointer-events: none;
 }
 
+/* Read along in the car: the player docks beside the book (under it on an
+   upright screen). Nothing here moves or resizes when the controls fade, because
+   the page would have to be laid out again under someone reading it. */
+.car-card.docked,
+.car-reader-layer {
+  --dock-edge: clamp(14px, calc(var(--vw) * 2), 28px);
+  --dock-left: calc(124px + var(--dock-edge));
+  --dock-top: calc(max(14px, env(safe-area-inset-top)) + var(--car-progress-h, 81px) + 12px);
+  --dock-w: clamp(300px, calc(var(--vw) * 31), 460px);
+  --dock-h: 292px;
+}
+.car-card.docked {
+  left: var(--dock-left);
+  bottom: var(--dock-edge);
+}
+.car-card.dock-side {
+  top: var(--dock-top);
+  width: var(--dock-w);
+}
+.car-card.dock-stacked {
+  right: var(--dock-edge);
+  height: var(--dock-h);
+}
+.car-card.docked .car-head {
+  cursor: default;
+}
+.car-card.docked .car-grip,
+.car-card.docked .car-resize {
+  display: none;
+}
+.car-card.docked .car-body {
+  padding-inline: 18px;
+}
+.car-card.dock-side .eyebrow {
+  display: none;
+}
+/* Two by two: the docked card is tall and narrow. */
+.car-card.dock-side .car-secondary {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+}
+.car-card.dock-side .car-sheet {
+  bottom: 144px;
+}
+.car-card.docked.faded .car-title {
+  text-shadow: 0 1px 8px #000;
+}
+.car-card.dock-side .car-cover {
+  width: min(66cqw, calc(var(--vh) * 32));
+  height: min(66cqw, calc(var(--vh) * 32));
+  margin-top: auto;
+}
+.car-card.dock-stacked .car-cover {
+  display: none;
+}
+.car-card.dock-stacked .car-play {
+  width: 76px;
+  height: 76px;
+}
+.car-card.dock-stacked .car-transport {
+  margin: 4px 0;
+}
+.car-card.dock-stacked .car-titles {
+  margin-bottom: 8px;
+}
+.car-card.dock-stacked .car-pill {
+  padding-block: 10px;
+}
+.car-icon-btn.on {
+  color: var(--accent);
+  background: color-mix(in oklab, var(--accent) 18%, transparent);
+}
+.car-reader-layer {
+  position: fixed;
+  z-index: 4;
+  top: var(--dock-top);
+  right: var(--dock-edge);
+  bottom: var(--dock-edge);
+}
+.car-reader-layer.dock-side {
+  left: calc(var(--dock-left) + var(--dock-w) + 14px);
+}
+.car-reader-layer.dock-stacked {
+  left: var(--dock-left);
+  bottom: calc(var(--dock-edge) + var(--dock-h) + 14px);
+}
+.car-reader-layer .pp-inner {
+  width: 100%;
+  height: 100%;
+  position: relative;
+  top: 0;
+  animation: none;
+  border-radius: 24px;
+  overflow: hidden;
+}
+.car-reader-layer .reader.inline {
+  border-radius: inherit;
+}
+.car-reader-layer .rd-icon,
+.car-reader-layer .rd-pagebar .rd-pg {
+  width: 44px;
+  height: 44px;
+}
+.car-reader-layer .rd-aa {
+  height: 44px;
+}
+.car-reader-layer .reader-top > *,
+.car-reader-layer .rd-pagebar > *,
+.car-reader-layer .rd-panel {
+  transition: opacity 0.5s ease;
+}
+.car-reader-layer .reader-top,
+.car-reader-layer .rd-pagebar {
+  transition: border-color 0.5s ease;
+}
+/* The buttons go, the paper stays: text over the photo would be unreadable. */
+.car-reader-layer.faded .reader-top > *,
+.car-reader-layer.faded .rd-pagebar > *,
+.car-reader-layer.faded .rd-panel {
+  opacity: 0;
+  pointer-events: none;
+}
+.car-reader-layer.faded .reader-top,
+.car-reader-layer.faded .rd-pagebar {
+  border-color: transparent;
+}
+/* Its usual corner is under the docked player's buttons; sit on the artwork. */
+.car-comment-alert.docked {
+  left: calc(124px + clamp(14px, calc(var(--vw) * 2), 28px) + 10px);
+  top: calc(max(14px, env(safe-area-inset-top)) + var(--car-progress-h, 81px) + 84px);
+  bottom: auto;
+  max-width: calc(clamp(300px, calc(var(--vw) * 31), 460px) - 20px);
+}
+
 .player-col {
   width: 460px;
   max-width: 100%;
