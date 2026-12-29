@@ -45,7 +45,7 @@ export type GlowMode = 'gradient' | 'image'
 // Car mode: a big-touch, glance-friendly player for in-car browsers (Tesla).
 // 'auto' enables it when a Tesla user-agent is detected; 'on'/'off' force it.
 export type CarMode = 'auto' | 'on' | 'off'
-/** Car UI scale: 'auto' derives it from the device pixel ratio, or a fixed percent. */
+/** App scale: 'auto' derives it from the device pixel ratio, or a fixed percent. */
 export type CarScale = 'auto' | 100 | 85 | 75 | 65 | 50
 
 // The draggable/resizable car-mode player card, in viewport px. null until the
@@ -156,8 +156,8 @@ export interface SettingsState {
   carPlayerRect: CarPlayerRect | null
   carFadeEnabled: boolean
   carFadeSec: number
-  // How much to shrink the car UI, as a percentage, or 'auto' to divide out the
-  // device pixel ratio. Local-only (like carPlayerRect): the right value is a
+  // How much to shrink the app, as a percentage, or 'auto' to divide out the
+  // device pixel ratio on car screens (see lib/displayScale). Local-only (like carPlayerRect): the right value is a
   // property of the screen in front of you, not of your account.
   carScale: CarScale
 

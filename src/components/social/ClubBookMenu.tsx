@@ -12,6 +12,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import type { HSClubBook } from '@hearthshelf/core'
 import { Icon } from '@/components/common/Icon'
+import { toLayoutPx } from '@/lib/pageZoom'
 import { useMediaUI } from '@/components/shared/MediaUIContext'
 
 interface Pos {
@@ -87,7 +88,7 @@ export function ClubBookMenu({
     <div
       ref={menuRef}
       className="ctx-menu"
-      style={{ left: pos.x, top: pos.y }}
+      style={{ left: toLayoutPx(pos.x), top: toLayoutPx(pos.y) }}
       onContextMenu={(e) => e.preventDefault()}
     >
       <div className="ctx-header">

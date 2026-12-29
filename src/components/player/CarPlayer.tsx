@@ -125,7 +125,7 @@ export function CarPlayer({
   // top of the screen). See useKeyboardInset for how the inset is detected.
   const vv = useVisualViewportSize()
   const keyboardInset = useKeyboardInset()
-  const visibleBottom = (vv.height || window.innerHeight) - keyboardInset
+  const visibleBottom = ((vv.height || window.innerHeight) - keyboardInset) / carScale
   const overlap = keyboardInset > 0 ? Math.max(0, rect.y + rect.h - visibleBottom) : 0
   const liftedY = Math.max(0, rect.y - overlap)
 

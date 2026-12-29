@@ -142,8 +142,8 @@ export function useDraggableCard(
     const onMove = (e: PointerEvent) => {
       const g = gesture.current
       if (!g) return
-      const dx = e.clientX - g.startX
-      const dy = e.clientY - g.startY
+      const dx = (e.clientX - g.startX) / scale
+      const dy = (e.clientY - g.startY) / scale
       const { vw, vh } = viewport(scale)
       if (g.mode === 'move') {
         const next = {
@@ -176,7 +176,7 @@ export function useDraggableCard(
       window.removeEventListener('pointerup', onUp)
       window.removeEventListener('pointercancel', onUp)
     }
-  }, [dragging, onInteract, set])
+  }, [dragging, onInteract, set, scale])
 
   return { rect, onDragHandlePointerDown, onResizeHandlePointerDown, dragging }
 }

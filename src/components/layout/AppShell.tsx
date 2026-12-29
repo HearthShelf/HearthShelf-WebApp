@@ -16,7 +16,7 @@ import { useIsMobile } from '@/hooks/useMediaQuery'
 import { useSettingsStore } from '@/store/settingsStore'
 import { useNavCollapsed } from '@/hooks/useNavCollapsed'
 import { useCarMode } from '@/hooks/useCarMode'
-import { useCarScale } from '@/hooks/useCarScale'
+import { useDisplayScale } from '@/hooks/useDisplayScale'
 import { useVisualViewportSize } from '@/hooks/useVisualViewportSize'
 import { useCarFaded } from '@/hooks/useCarFaded'
 import { SharedDevicePrompt } from '@/components/account/SharedDevicePrompt'
@@ -59,21 +59,22 @@ export function AppShell() {
   // the player nav / a book's Play button.
   const hideMiniPlayer = useSettingsStore((s) => s.hideMiniPlayer)
 
-  // Car UI scale: shrinks the app when the browser's pixel ratio inflates it
-  // (see useCarScale). Applied here rather than on the player, because a car
-  // screen renders Library, Settings and everything else too large as well.
+  // Display scale: shrinks the app when the browser's pixel ratio inflates it
+  // (see useDisplayScale). Applied here rather than on the player, because a car
+  // screen renders Library, Settings and everything else too large as well, and
+  // whether or not car mode is on.
   //
   // `zoom` on the document root, not a transform on a wrapper: zoom resizes the
   // CSS pixel itself, so layout measurements and pointer coordinates stay in one
   // coordinate space, and the root is the only target that fixed-position and
-  // portalled UI cannot escape. Gated on carMode (any route), not carShell.
-  const carScale = useCarScale()
+  // portalled UI cannot escape.
+  const { scale } = useDisplayScale()
   // Live viewport, needed because zoom breaks vh/vw (below).
   const vv = useVisualViewportSize()
   useEffect(() => {
-    if (!carMode || carScale === 1) return
+    if (scale === 1) return
     const root = document.documentElement
-    root.style.zoom = String(carScale)
+    root.style.zoom = String(scale)
     // Chromium multiplies lengths in a zoomed subtree by the zoom factor but
     // resolves vh/vw against the UNZOOMED viewport, so `height: 100vh` paints
     // at 65% of the screen on a Tesla and every full-height screen ends up
@@ -83,17 +84,17 @@ export function AppShell() {
     // visualViewport is the right source: it also tracks the Tesla browser's
     // transient banner and any on-screen keyboard, so the units stay honest.
     if (vv.height > 0) {
-      root.style.setProperty('--vh', `${vv.height / carScale / 100}px`)
-      root.style.setProperty('--dvh', `${vv.height / carScale / 100}px`)
+      root.style.setProperty('--vh', `${vv.height / scale / 100}px`)
+      root.style.setProperty('--dvh', `${vv.height / scale / 100}px`)
     }
-    if (vv.width > 0) root.style.setProperty('--vw', `${vv.width / carScale / 100}px`)
+    if (vv.width > 0) root.style.setProperty('--vw', `${vv.width / scale / 100}px`)
     return () => {
       root.style.zoom = ''
       root.style.removeProperty('--vh')
       root.style.removeProperty('--dvh')
       root.style.removeProperty('--vw')
     }
-  }, [carMode, carScale, vv.width, vv.height])
+  }, [scale, vv.width, vv.height])
 
   // Drive the connection to the active server for the whole shell.
   useConnectActiveServer()

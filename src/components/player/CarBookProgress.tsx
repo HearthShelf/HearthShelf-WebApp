@@ -52,10 +52,7 @@ export function CarBookProgress({
     const el = barRef.current
     if (!el || typeof ResizeObserver === 'undefined') return
     const publish = () =>
-      document.documentElement.style.setProperty(
-        '--car-progress-h',
-        `${Math.round(el.getBoundingClientRect().height)}px`,
-      )
+      document.documentElement.style.setProperty('--car-progress-h', `${el.offsetHeight}px`)
     publish()
     const ro = new ResizeObserver(publish)
     ro.observe(el)

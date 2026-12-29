@@ -33,9 +33,11 @@ export function usePointerReorder(count: number, onReorder: (from: number, to: n
       setDragIndex(i)
       setOverIndex(i)
       // Snapshot each row's vertical midpoint for hit-testing during the drag.
-      midpoints.current = rowRefs.current
-        .slice(0, count)
-        .map((el) => (el ? el.getBoundingClientRect().top + el.offsetHeight / 2 : Infinity))
+      midpoints.current = rowRefs.current.slice(0, count).map((el) => {
+        if (!el) return Infinity
+        const { top, height } = el.getBoundingClientRect()
+        return top + height / 2
+      })
       // Route all subsequent pointer moves to this element even if the finger
       // slides off it as the list reflows.
       ;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)

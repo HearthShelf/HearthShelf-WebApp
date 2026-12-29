@@ -1,6 +1,7 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { Icon } from '@/components/common/Icon'
+import { toLayoutPx } from '@/lib/pageZoom'
 
 export interface SelectOption {
   value: string
@@ -99,22 +100,28 @@ export function SelectField({
     const EDGE = 8
     const MAX = 360
     const position = () => {
-      const trigger = wrapRef.current?.getBoundingClientRect()
-      if (!trigger) return
-      const below = window.innerHeight - trigger.bottom - GAP - EDGE
-      const above = trigger.top - GAP - EDGE
+      const rect = wrapRef.current?.getBoundingClientRect()
+      if (!rect) return
+      const left = toLayoutPx(rect.left)
+      const top = toLayoutPx(rect.top)
+      const bottom = toLayoutPx(rect.bottom)
+      const width = toLayoutPx(rect.width)
+      const windowWidth = toLayoutPx(window.innerWidth)
+      const windowHeight = toLayoutPx(window.innerHeight)
+      const below = windowHeight - bottom - GAP - EDGE
+      const above = top - GAP - EDGE
       const want = Math.min(listRef.current?.scrollHeight ?? MAX, MAX)
       const up = below < Math.min(want, 200) && above > below
       const room = Math.max(Math.min(MAX, up ? above : below), 120)
       setPlace({
         position: 'fixed',
-        left: Math.max(EDGE, Math.min(trigger.left, window.innerWidth - trigger.width - EDGE)),
-        minWidth: trigger.width,
+        left: Math.max(EDGE, Math.min(left, windowWidth - width - EDGE)),
+        minWidth: width,
         maxHeight: room,
         right: 'auto',
         ...(up
-          ? { top: 'auto', bottom: window.innerHeight - trigger.top + GAP }
-          : { top: trigger.bottom + GAP, bottom: 'auto' }),
+          ? { top: 'auto', bottom: windowHeight - top + GAP }
+          : { top: bottom + GAP, bottom: 'auto' }),
       })
     }
     position()

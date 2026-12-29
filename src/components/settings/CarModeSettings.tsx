@@ -2,19 +2,19 @@ import { useSettingsStore, type CarMode, type CarScale } from '@/store/settingsS
 import { Icon } from '@/components/common/Icon'
 import { SetRow, Seg, Toggle, Slider } from '@/components/settings/controls'
 import { isCarBrowser } from '@/hooks/useCarMode'
-import { useCarScale } from '@/hooks/useCarScale'
+import { useDisplayScale } from '@/hooks/useDisplayScale'
 
 export function CarModeSettings() {
   const s = useSettingsStore()
   const set = s.set
   const carDetected = isCarBrowser()
-  const effectiveScale = useCarScale()
+  const { scale: effectiveScale } = useDisplayScale()
   const scaleDesc =
     s.carScale === 'auto'
       ? effectiveScale === 1
         ? 'Matching this screen automatically. It looks standard, so nothing is being shrunk.'
         : `Matching this screen automatically - currently ${Math.round(effectiveScale * 100)}%.`
-      : 'Shrinks the car player and its controls. Use this if everything looks too big or too small.'
+      : 'Shrinks the whole app on this device only. Use this if everything looks too big or too small.'
   const carDesc =
     s.carMode === 'auto'
       ? carDetected
@@ -47,7 +47,7 @@ export function CarModeSettings() {
           }
         />
         <SetRow
-          title="Car display size"
+          title="Display size"
           desc={scaleDesc}
           control={
             <Seg<CarScale>

@@ -13,13 +13,13 @@
    are 1% of the viewport and default to the real units, so outside car mode
    nothing changes.
 
-   Car mode is why: it sets `zoom` on <html> to undo the inflated device pixel
-   ratio Tesla's browser reports (see useCarScale). Chromium multiplies every
+   Car screens are why: AppShell sets `zoom` on <html> to undo the inflated device pixel
+   ratio Tesla's browser reports (see lib/displayScale). Chromium multiplies every
    length in a zoomed subtree by the zoom factor, but it resolves vh/vw against
    the UNZOOMED viewport - so at zoom 0.65 a `height: 100vh` element paints only
    65% of the screen, leaving a dead band at the bottom that reads exactly like
    an on-screen keyboard is up. AppShell overwrites these vars with measured
-   pixels while car mode is on, which puts them back in the zoomed coordinate
+   pixels while a zoom is on, which puts them back in the zoomed coordinate
    space the rest of the layout uses.
 
    New rules should follow suit: `Nvh`/`Nvw` will look right everywhere except
@@ -1552,7 +1552,8 @@
   z-index: 6;
   height: 84px;
   display: grid;
-  grid-template-columns: 320px 1fr 320px;
+  container: playbar / inline-size;
+  grid-template-columns: minmax(0, 320px) minmax(auto, 1fr) minmax(auto, 320px);
   align-items: center;
   gap: var(--s5);
   padding: 0 var(--s6);
@@ -1642,6 +1643,22 @@
   align-items: center;
   justify-content: flex-end;
   gap: var(--s4);
+}
+/* Tablet widths: drop the extras the full player also has, so the title and the
+   transport always fit. Asks the bar, not the window (see .panel-stacked). */
+@container playbar (max-width: 860px) {
+  .pb-controls,
+  .pb-right {
+    gap: var(--s2);
+  }
+  .pb-right > .pb-volume {
+    display: none;
+  }
+}
+@container playbar (max-width: 660px) {
+  .pb-right > .pb-pop-wrap:not(.pb-speed) {
+    display: none;
+  }
 }
 .pb-skip {
   background: none;
@@ -3437,7 +3454,7 @@
   bottom: calc(100% + 8px);
   left: 0;
   width: max-content;
-  max-width: min(280px, calc(100vw - 40px));
+  max-width: min(280px, calc(var(--vw) * 100 - 40px));
   padding: 8px 10px;
   border: 1px solid var(--border);
   border-radius: 8px;
@@ -6495,13 +6512,13 @@
 }
 
 .p-panel.open {
-  flex-basis: 440px;
+  flex-basis: var(--panel-w, 440px);
   margin-left: var(--s10);
   opacity: 1;
 }
 
 .pp-inner {
-  width: 440px;
+  width: var(--panel-w, 440px);
   height: calc(var(--vh) * 100 - 92px - 84px);
   position: sticky;
   top: var(--s8);
@@ -7405,30 +7422,65 @@
   background: var(--accent);
 }
 
-@media (max-width: 1180px) {
-  .player.with-panel .player-col.player-col-redesign {
-    width: 480px;
-  }
-  .player.with-panel .p-main-stage {
-    --player-art: 172px;
-    grid-template-columns: var(--player-art) minmax(0, 1fr);
-    gap: 24px;
-  }
-  .player.with-panel .p-transport {
-    gap: 8px;
-  }
-  .player.with-panel .p-play {
-    flex-basis: 64px;
-    width: 64px;
-    height: 64px;
-  }
-  .p-panel.open {
-    flex-basis: 360px;
-    margin-left: var(--s6);
-  }
-  .pp-inner {
-    width: 360px;
-  }
+/* Player with a side panel open. usePlayerPanelLayout measures the room and
+   picks the widths and one of three arrangements: panel-wide (the defaults
+   above), panel-snug and panel-stacked. Not media queries: those see neither
+   the sidebar nor the page zoom on car screens. */
+.player.with-panel .player-col.player-col-redesign {
+  width: var(--player-w);
+}
+.player.panel-snug .p-main-stage {
+  --player-art: 132px;
+  gap: 16px;
+}
+.player:is(.panel-snug, .panel-stacked) .p-transport {
+  gap: 8px;
+}
+.player:is(.panel-snug, .panel-stacked) .p-play {
+  flex-basis: 64px;
+  width: 64px;
+  height: 64px;
+}
+.player.panel-snug .p-panel.open {
+  margin-left: var(--s6);
+}
+
+/* Tablet-sized: the panel takes the full width under a compact player, which
+   keeps only the artwork and controls until the panel closes. */
+.player.panel-stacked {
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: 14px;
+  padding: 18px var(--s6);
+}
+.player.panel-stacked .player-col.player-col-redesign {
+  margin: 0;
+  padding: 14px 18px;
+}
+.player.panel-stacked .p-main-stage {
+  --player-art: 120px;
+  gap: 22px;
+}
+.player.panel-stacked .p-chapter-title {
+  margin-bottom: 4px;
+}
+.player.panel-stacked .p-control-column .p-transport {
+  margin-top: 8px;
+}
+.player.panel-stacked .player-col > :not(.p-main-stage) {
+  display: none;
+}
+.player.panel-stacked .p-panel.open {
+  flex: 1 1 0;
+  min-height: 260px;
+  margin: 0;
+  transition: opacity 0.3s ease;
+}
+.player.panel-stacked .pp-inner {
+  height: 100%;
+  position: relative;
+  top: 0;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -8768,7 +8820,7 @@ a.mp-item {
   text-decoration: none;
 }
 .nav-popover {
-  max-height: calc(100vh - 16px);
+  max-height: calc(var(--vh) * 100 - 16px);
   overflow-y: auto;
   box-sizing: border-box;
 }
@@ -15118,6 +15170,11 @@ select.fld {
   height: 100%;
   border-radius: 14px;
   overflow: hidden;
+}
+/* The mini player stays up under the full-screen reader; end the page above it
+   so it never covers the line being read. */
+.app:has(.playbar:not(.hidden)) .reader:not(.inline) {
+  bottom: 84px;
 }
 .pp-reader {
   padding: 0 !important;

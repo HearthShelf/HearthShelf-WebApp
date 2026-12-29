@@ -1,5 +1,6 @@
 import { useEffect, useRef } from 'react'
 import { cn } from '@/lib/cn'
+import { toLayoutPx } from '@/lib/pageZoom'
 
 /**
  * Minimal floating menu: a positioned panel that closes on outside-click or
@@ -50,7 +51,7 @@ export function Menu({
         'fixed z-50 min-w-[10rem] overflow-hidden rounded-lg border border-border bg-card p-1 shadow-xl',
         align === 'right' && '-translate-x-full',
       )}
-      style={{ left: x, top: y }}
+      style={{ left: toLayoutPx(x), top: toLayoutPx(y) }}
     >
       {children}
     </div>

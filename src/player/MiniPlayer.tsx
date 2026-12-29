@@ -209,7 +209,7 @@ export function MiniPlayer() {
       </div>
 
       <div className="pb-right">
-        <div className="pb-pop-wrap">
+        <div className="pb-pop-wrap pb-volume">
           {pop === 'volume' && (
             <div className="p-pop pb-pop">
               <VolumePopover volume={volume} setVolume={setVolume} onClose={() => setPop(null)} />
@@ -225,7 +225,7 @@ export function MiniPlayer() {
           </button>
         </div>
 
-        <div className="pb-pop-wrap">
+        <div className="pb-pop-wrap pb-speed">
           {pop === 'speed' && (
             <div className="p-pop pb-pop">
               <SpeedPopover speed={rate} setSpeed={setRate} onClose={() => setPop(null)} />

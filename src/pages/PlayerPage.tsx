@@ -30,7 +30,8 @@ import { PlayerCoReaders } from '@/components/player/PlayerCoReaders'
 import { useCarMode } from '@/hooks/useCarMode'
 import { useVisualViewportSize } from '@/hooks/useVisualViewportSize'
 import { useReturnPosition } from '@/hooks/useReturnPosition'
-import { useCarScale } from '@/hooks/useCarScale'
+import { useDisplayScale } from '@/hooks/useDisplayScale'
+import { usePlayerPanelLayout } from '@/hooks/usePlayerPanelLayout'
 import { useIdleFade } from '@/hooks/useIdleFade'
 import { setCarFaded } from '@/hooks/useCarFaded'
 import { useBookmarks } from '@/hooks/useBookmarks'
@@ -483,7 +484,8 @@ export function PlayerPage() {
   const [clubChatOpen, setClubChatOpen] = useState(false)
   // The zoom itself is applied once for the whole app in AppShell; this is just
   // the value, which the card's rect math and the pinned background need.
-  const carScale = useCarScale()
+  const { scale: carScale } = useDisplayScale()
+  const { ref: playerRef, layout: panelLayout } = usePlayerPanelLayout()
   // Offers a jump back to the furthest spot after a big backwards seek.
   const returnPos = useReturnPosition()
   // Listening forward past the remembered spot retires the offer on its own.
@@ -952,7 +954,20 @@ export function PlayerPage() {
   }
 
   return (
-    <div className={'player' + (open ? ' with-panel' : '') + (hearthBgPlayer ? ' hearth-bg' : '')}>
+    <div
+      ref={playerRef}
+      className={
+        'player' +
+        (open ? ` with-panel panel-${panelLayout.mode}` : '') +
+        (hearthBgPlayer ? ' hearth-bg' : '')
+      }
+      style={
+        {
+          '--player-w': `${panelLayout.playerWidth}px`,
+          '--panel-w': `${panelLayout.panelWidth}px`,
+        } as CSSProperties
+      }
+    >
       {hearthBgPlayer && (
         <>
           <div

@@ -14,6 +14,7 @@ import { getBookDetailFull } from '@/api/absBookDetail'
 import { getAbsToken } from '@/lib/absTokens'
 import { getReadAlong, readAlongKey } from '@/api/absReadAlong'
 import { useReadAlong } from '@/hooks/useReadAlong'
+import { useDisplayScale } from '@/hooks/useDisplayScale'
 import { usePlayer } from '@/player/PlayerProvider'
 import { useMediaUI } from '@/components/shared/MediaUIContext'
 import {
@@ -78,6 +79,12 @@ export function ReaderPage({
   const { target } = useActiveServer()
   const prefs = useReaderPrefs()
   const theme = READER_THEMES[prefs.theme]
+  // epub.js and the follow-along engine compare sizes from inside the book's
+  // iframe with sizes from our page, and a page zoom puts those in different
+  // units: pages then turn late and the spoken word reads as off screen. So the
+  // book surface cancels the zoom (see .reader-viewer below) and every size we
+  // hand it is shrunk by the same factor instead.
+  const { scale } = useDisplayScale()
 
   const viewerRef = useRef<HTMLDivElement>(null)
   const bookRef = useRef<Book | null>(null)
@@ -170,6 +177,19 @@ export function ReaderPage({
     let cancelled = false
     let book: Book | null = null
     let rendition: Rendition | null = null
+    // A resize throws away the page being drawn, and epub.js only draws it again
+    // once a first page has been shown. Resizing before that hangs the open.
+    let opened = false
+    const fitToStage = () => {
+      if (cancelled || !opened || !rendition || renditionRef.current !== rendition) return
+      rendition.resize()
+    }
+    const onOpened = () => {
+      if (cancelled) return
+      opened = true
+      fitToStage()
+      setLoading(false)
+    }
     setLoading(true)
     setLoadError(null)
 
@@ -210,7 +230,7 @@ export function ReaderPage({
           height: '100%',
           flow: paged ? 'paginated' : 'scrolled',
           spread: paged ? 'auto' : 'none',
-          minSpreadWidth: MIN_SPREAD_WIDTH,
+          minSpreadWidth: MIN_SPREAD_WIDTH * scale,
           allowScriptedContent: false,
         })
         renditionRef.current = rendition
@@ -250,9 +270,7 @@ export function ReaderPage({
         const savedCfi = localStorage.getItem(cfiStorageKey(itemId)) || undefined
         rendition
           .display(savedCfi)
-          .then(() => {
-            if (!cancelled) setLoading(false)
-          })
+          .then(onOpened)
           .catch((err: unknown) => {
             if (cancelled) return
             // A saved position can go stale if the file was replaced - fall
@@ -261,9 +279,7 @@ export function ReaderPage({
               localStorage.removeItem(cfiStorageKey(itemId))
               rendition
                 ?.display()
-                .then(() => {
-                  if (!cancelled) setLoading(false)
-                })
+                .then(onOpened)
                 .catch((e: unknown) => {
                   if (!cancelled) {
                     setLoadError(describeError(e))
@@ -311,14 +327,7 @@ export function ReaderPage({
     let frame = 0
     const observer = new ResizeObserver(() => {
       cancelAnimationFrame(frame)
-      frame = requestAnimationFrame(() => {
-        if (cancelled || !rendition || renditionRef.current !== rendition) return
-        try {
-          rendition.resize()
-        } catch {
-          // Not displayed yet - the first display measures the stage itself.
-        }
-      })
+      frame = requestAnimationFrame(fitToStage)
     })
     observer.observe(viewer)
 
@@ -335,7 +344,7 @@ export function ReaderPage({
     // Recreate when the book or the flow-affecting layout changes. The token is
     // read fresh (getAbsToken) so auth refreshes don't churn the rendition.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [itemId, target?.serverId, target?.serverUrl, prefs.layout])
+  }, [itemId, target?.serverId, target?.serverUrl, prefs.layout, scale])
 
   // ---- Apply typographic prefs to the rendition without rebuilding it ----
   const applyTheme = useCallback(() => {
@@ -344,7 +353,7 @@ export function ReaderPage({
     const t = READER_THEMES[prefs.theme]
     r.themes.override('color', t.ink)
     r.themes.override('background', t.bg)
-    r.themes.fontSize(`${prefs.size}px`)
+    r.themes.fontSize(`${prefs.size * scale}px`)
     r.themes.font(READER_FONT_STACKS[prefs.font])
     r.themes.override('line-height', String(READER_LINE_HEIGHTS[prefs.lh]))
     r.themes.override('text-align', prefs.align)
@@ -357,9 +366,9 @@ export function ReaderPage({
       ? {}
       : {
           body: {
-            'max-width': `${READER_WIDTHS[prefs.width]}px !important`,
+            'max-width': `${READER_WIDTHS[prefs.width] * scale}px !important`,
             margin: '0 auto !important',
-            padding: '0 24px !important',
+            padding: `0 ${24 * scale}px !important`,
           },
         }
     // Drop-cap on the opening paragraph of each chapter - a quiet print touch.
@@ -382,7 +391,7 @@ export function ReaderPage({
         'text-decoration': 'none !important',
       },
     })
-  }, [prefs.theme, prefs.size, prefs.font, prefs.lh, prefs.align, prefs.width, isPaged])
+  }, [prefs.theme, prefs.size, prefs.font, prefs.lh, prefs.align, prefs.width, isPaged, scale])
 
   useEffect(() => {
     applyTheme()
@@ -558,11 +567,13 @@ export function ReaderPage({
         <div
           ref={viewerRef}
           className="reader-viewer"
-          style={
-            isPaged
-              ? { maxWidth: READER_WIDTHS[prefs.width] * 2 + SPREAD_GUTTER, margin: '0 auto' }
-              : undefined
-          }
+          style={{
+            zoom: 1 / scale,
+            ...(isPaged && {
+              maxWidth: (READER_WIDTHS[prefs.width] * 2 + SPREAD_GUTTER) * scale,
+              margin: '0 auto',
+            }),
+          }}
         />
         <div className="reader-dim" style={{ opacity: dim }} />
         {textOnly && (

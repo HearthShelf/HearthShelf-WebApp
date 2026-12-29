@@ -9,6 +9,8 @@ import { LoadingSpinner } from '@/components/common/LoadingSpinner'
 import { Loader2 } from 'lucide-react'
 import { Toggle } from '@/components/settings/controls'
 import { isCarBrowser } from '@/hooks/useCarMode'
+import { useDisplayScale } from '@/hooks/useDisplayScale'
+import type { ScaleTrigger } from '@/lib/displayScale'
 import { useVisualViewportSize } from '@/hooks/useVisualViewportSize'
 import { useSettingsStore } from '@/store/settingsStore'
 import { useProviderAvatarSync } from '@/hooks/useProviderAvatarSync'
@@ -23,6 +25,15 @@ import {
   type AvatarSyncFailReason,
   type AvatarSyncResult,
 } from '@/api/avatars'
+
+const SCALE_REASON: Record<ScaleTrigger, string> = {
+  manual: 'picked by hand in Car mode settings',
+  'user-agent': 'browser says it is a Tesla',
+  'touch-panel': 'Tesla screen size, touch only',
+  'zoomed-panel': 'Tesla screen size and pixel ratio',
+  'car-mode': 'car mode is on',
+  none: 'normal screen',
+}
 
 function syncFailMessage(reason: AvatarSyncFailReason): string {
   switch (reason) {
@@ -308,6 +319,7 @@ export function AccountAdvancedSettings() {
 
   const ua = typeof navigator !== 'undefined' ? navigator.userAgent : ''
   const detected = isCarBrowser()
+  const display = useDisplayScale()
   // Live screen readout. Car dashboards vary wildly and don't identify their
   // model, so the only way to size a layout for one is to read the numbers off
   // the car itself - which is what this panel is for.
@@ -470,7 +482,9 @@ export function AccountAdvancedSettings() {
                 <br />
                 Screen: {screenSize}
                 <br />
-                Pixel ratio: {dpr}x
+                Pixel ratio: {dpr.toFixed(2)}x
+                <br />
+                Display size: {Math.round(display.scale * 100)}% ({SCALE_REASON[display.trigger]})
               </div>
             </div>
           </div>

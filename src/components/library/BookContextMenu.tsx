@@ -9,6 +9,7 @@ import {
   type SeriesListResponse,
 } from '@/api/absLibrary'
 import { Icon } from '@/components/common/Icon'
+import { toLayoutPx } from '@/lib/pageZoom'
 import { AddToListModal } from '@/components/library/AddToListModal'
 import { BatchEditModal } from '@/components/library/BatchEditModal'
 import { useMediaUI } from '@/components/shared/MediaUIContext'
@@ -214,7 +215,7 @@ export function BookContextMenu({
     <div
       ref={menuRef}
       className="ctx-menu"
-      style={{ left: pos.x, top: pos.y }}
+      style={{ left: toLayoutPx(pos.x), top: toLayoutPx(pos.y) }}
       onContextMenu={(e) => e.preventDefault()}
     >
       <div className="ctx-header">

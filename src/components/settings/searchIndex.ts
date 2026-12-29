@@ -29,7 +29,8 @@ export const SETTINGS_INDEX: SettingEntry[] = [
     icon: 'alternate_email',
     title: 'Contact links',
     desc: 'Where people can find you, like your Discord name.',
-    keywords: 'discord bluesky mastodon storygraph goodreads email website handle message dm reach me',
+    keywords:
+      'discord bluesky mastodon storygraph goodreads email website handle message dm reach me',
   },
   {
     section: 'contacts',
@@ -368,8 +369,8 @@ export const SETTINGS_INDEX: SettingEntry[] = [
     section: 'carMode',
     sectionLabel: 'Car mode',
     icon: 'directions_car',
-    title: 'Car display size',
-    desc: 'Shrink the car player when everything looks too big.',
+    title: 'Display size',
+    desc: 'Shrink the app on this device when everything looks too big.',
     keywords: 'scale zoom size big small display resolution tesla shrink text',
   },
   {

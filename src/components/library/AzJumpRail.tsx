@@ -1,5 +1,6 @@
 import { useMemo } from 'react'
 import { letterOf } from '@hearthshelf/core'
+import { toLayoutPx } from '@/lib/pageZoom'
 
 const ALPHABET = '#ABCDEFGHIJKLMNOPQRSTUVWXYZ'.split('')
 
@@ -27,8 +28,7 @@ export function AzJumpRail({ names }: AzJumpRailProps) {
     if (!target) return
     // Offset by the sticky tab bar so the card lands below it, not under it.
     const top =
-      target.getBoundingClientRect().top -
-      container.getBoundingClientRect().top +
+      toLayoutPx(target.getBoundingClientRect().top - container.getBoundingClientRect().top) +
       container.scrollTop -
       72
     container.scrollTo({ top: Math.max(0, top), behavior: 'smooth' })

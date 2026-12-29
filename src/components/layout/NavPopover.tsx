@@ -1,5 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from 'react'
 import { createPortal } from 'react-dom'
+import { toLayoutPx } from '@/lib/pageZoom'
 
 const EDGE = 8
 const FOCUSABLE = 'a[href], button:not([disabled])'
@@ -19,15 +20,15 @@ interface Props {
 // or Escape, and hands keyboard focus back when it goes.
 export function NavPopover({ x, y, label, role, onClose, anchorRef, children }: Props) {
   const ref = useRef<HTMLDivElement>(null)
-  const [pos, setPos] = useState({ x, y })
+  const [pos, setPos] = useState({ x: toLayoutPx(x), y: toLayoutPx(y) })
 
   useLayoutEffect(() => {
     if (!ref.current) return
     // offset sizes, not getBoundingClientRect: the pop-in animation starts scaled down.
     const { offsetWidth: width, offsetHeight: height } = ref.current
     setPos({
-      x: Math.max(EDGE, Math.min(x, window.innerWidth - width - EDGE)),
-      y: Math.max(EDGE, Math.min(y, window.innerHeight - height - EDGE)),
+      x: Math.max(EDGE, Math.min(toLayoutPx(x), toLayoutPx(window.innerWidth) - width - EDGE)),
+      y: Math.max(EDGE, Math.min(toLayoutPx(y), toLayoutPx(window.innerHeight) - height - EDGE)),
     })
   }, [x, y])
 
