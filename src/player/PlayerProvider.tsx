@@ -17,7 +17,7 @@ import {
   syncPlaySession,
   closePlaySession,
   openPlaySession,
-  getItemDetail,
+  openItemForPlay,
   getItemProgress,
   type AbsChapter,
   type AbsTrack,
@@ -200,20 +200,42 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
   // (the sync pill's "Sync now" tap). Always sends, even with zero fresh
   // listened-time, so a seek-while-paused lands the new spot. Also flushes any
   // offline-banked sessions. Returns true when something reached the server.
+  // Listened time not yet reported, handed over exactly once (to a closing session).
+  const takeUnsynced = useCallback(() => {
+    const listened = unsyncedRef.current
+    unsyncedRef.current = 0
+    return listened
+  }, [])
+
   const forceSyncNow = useCallback(async (): Promise<boolean> => {
     const cur = nowRef.current
     const t: AbsTarget | null = cur ? { serverId: cur.serverId, serverUrl: cur.serverUrl } : null
     if (!t) return false
     let live = false
     if (cur?.playSessionId) {
-      const listened = unsyncedRef.current
-      const res = await syncPlaySession(
-        t,
-        cur.playSessionId,
-        positionRef.current,
-        listened,
-        cur.totalDurationSec,
-      )
+      const sync = (sessionId: string) =>
+        syncPlaySession(
+          t,
+          sessionId,
+          positionRef.current,
+          unsyncedRef.current,
+          cur.totalDurationSec,
+        )
+      let res = await sync(cur.playSessionId)
+      if (res === 'gone' && !reopeningRef.current) {
+        reopeningRef.current = true
+        const newId = await openPlaySession(t, cur.itemId).finally(() => {
+          reopeningRef.current = false
+        })
+        if (newId) {
+          setNow((n) =>
+            n && n.itemId === cur.itemId && n.playSessionId === cur.playSessionId
+              ? { ...n, playSessionId: newId }
+              : n,
+          )
+          res = await sync(newId)
+        }
+      }
       if (res === 'ok') {
         unsyncedRef.current = 0
         syncStateSynced(Date.now())
@@ -245,7 +267,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       // recompute for it (only explicit plays should).
       advancedByEndRef.current = true
       try {
-        const d = await getItemDetail(t, nextEntry.libraryItemId)
+        const d = await openItemForPlay(t, nextEntry.libraryItemId)
         play({
           serverId: t.serverId,
           serverUrl: t.serverUrl,
@@ -435,7 +457,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
                 .finally(() => {
                   reopeningRef.current = false
                 })
-            } else {
+            } else if (res === 'failed') {
               // Connection dropped: keep the listened-time banked (unsyncedRef is
               // untouched) AND bank a replayable offline session, then go red.
               recordLocalSession({
@@ -488,7 +510,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
                 t,
                 item.playSessionId,
                 positionRef.current,
-                0,
+                takeUnsynced,
                 item.totalDurationSec,
               )
               // Null the id first so ticks don't sync a dead session while the
@@ -637,16 +659,20 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
 
   const close = useCallback(() => {
     if (player.playing) player.togglePlay()
-    // Pausing above flushes a final progress + listened-time sync. Here we just
-    // mark the session closed at the final position (listened-time already
-    // accrued via the sync path; reporting it again would double-count it).
+    // Closing reports the final position and any listened time still unsent.
     if (target && now?.playSessionId) {
-      void closePlaySession(target, now.playSessionId, player.positionSec, 0, now.totalDurationSec)
+      void closePlaySession(
+        target,
+        now.playSessionId,
+        player.positionSec,
+        takeUnsynced,
+        now.totalDurationSec,
+      )
       refreshProgress(target.serverId)
     }
     syncStateClear()
     setNow(null)
-  }, [player, target, now, refreshProgress])
+  }, [player, target, now, refreshProgress, takeUnsynced])
 
   // Session lifecycle across tab hides and teardown.
   //
@@ -669,9 +695,9 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
     const sessionId = now.playSessionId
     const t = target
     const durationSec = now.totalDurationSec
-    let closed = false
     const onVisibility = () => {
       if (document.visibilityState !== 'hidden') return
+      if (unsyncedRef.current <= 0 && getSyncState().status === 'synced') return
       // Bank progress + outstanding listened-time; do not close.
       const outstanding = unsyncedRef.current
       void syncPlaySession(t, sessionId, positionRef.current, outstanding, durationSec, {
@@ -680,18 +706,21 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         if (res === 'ok') unsyncedRef.current = 0
       })
     }
-    const closeOnce = () => {
-      if (closed) return
-      closed = true
-      void closePlaySession(t, sessionId, positionRef.current, 0, durationSec)
+    // `visibilitychange` follows `pagehide`, so the unsent time has to go with
+    // the close: there is no session left to sync by then. If the browser keeps
+    // the page and brings it back, the next sync opens a fresh session.
+    const closeSession = () => {
+      void closePlaySession(t, sessionId, positionRef.current, takeUnsynced, durationSec, {
+        leaving: true,
+      })
     }
     document.addEventListener('visibilitychange', onVisibility)
-    window.addEventListener('pagehide', closeOnce)
+    window.addEventListener('pagehide', closeSession)
     return () => {
       document.removeEventListener('visibilitychange', onVisibility)
-      window.removeEventListener('pagehide', closeOnce)
+      window.removeEventListener('pagehide', closeSession)
     }
-  }, [target, now?.itemId, now?.playSessionId, now?.totalDurationSec])
+  }, [target, now?.itemId, now?.playSessionId, now?.totalDurationSec, takeUnsynced])
 
   // Idle memory watchdog. A tab left open and PAUSED overnight would otherwise
   // hold an open ABS session plus this tab's live <audio> element/timers/buffers

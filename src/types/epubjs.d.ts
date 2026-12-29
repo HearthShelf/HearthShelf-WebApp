@@ -41,6 +41,7 @@ declare module 'epubjs' {
     // Below this width a spread falls back to a single page.
     minSpreadWidth?: number
     allowScriptedContent?: boolean
+    manager?: new (...args: never[]) => object
   }
 
   // One rendered section's document (inside the content iframe).
@@ -71,9 +72,17 @@ declare module 'epubjs' {
     ready: Promise<void>
     navigation: Navigation
     locations: Locations
+    // Runs on each section's document before it is drawn.
+    spine: { hooks: { content: Hook<Document> } }
     renderTo(element: Element | string, options?: RenditionOptions): Rendition
     destroy(): void
   }
 
   export default function ePub(input?: ArrayBuffer | string): Book
+}
+
+declare module 'epubjs/src/managers/default/index' {
+  export default class DefaultViewManager {
+    addEventListeners(): void
+  }
 }

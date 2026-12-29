@@ -5,7 +5,7 @@ import { MediaUIProvider, type MediaUI } from '@/components/shared/MediaUIContex
 import { FinishPromptProvider, useFinishPrompt } from '@/components/shared/FinishPrompt'
 import { ConfirmProvider } from '@/components/shared/ConfirmPrompt'
 import { absMediaUrl } from '@/api/absClient'
-import { getItemDetail, setItemFinished, type AbsTarget } from '@/api/absLibrary'
+import { openItemForPlay, setItemFinished, type AbsTarget } from '@/api/absLibrary'
 import { usePlayer } from '@/player/PlayerProvider'
 import { resolveForServer } from '@/lib/duplicates'
 
@@ -56,7 +56,7 @@ function MediaUIValue({ target, children }: { target: AbsTarget; children: React
         const itemId = resolveForServer(target.serverId, rawItemId)
         const autoplay = opts?.autoplay ?? true
         try {
-          const d = await getItemDetail(target, itemId)
+          const d = await openItemForPlay(target, itemId)
           player.play({
             serverId: target.serverId,
             serverUrl: target.serverUrl,

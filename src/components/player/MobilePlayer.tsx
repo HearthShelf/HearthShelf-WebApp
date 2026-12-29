@@ -19,7 +19,7 @@ import { Icon } from '@/components/common/Icon'
 import { RecomputeQueueButton } from '@/components/settings/AutoQueueInfo'
 import { usePointerReorder } from '@/hooks/usePointerReorder'
 import { formatTimestamp } from '@hearthshelf/core'
-import type { AbsChapter, AbsItemDetail } from '@/api/absLibrary'
+import type { AbsChapter, AbsItemInfo } from '@/api/absLibrary'
 
 // The merged Shelf-Queue mobile now-playing screen: a full-screen takeover
 // rendered by PlayerPage on mobile. Desktop keeps the two-pane player.
@@ -212,7 +212,7 @@ interface MobilePlayerProps {
   speed: number
   setSpeed: (s: number) => void
   genre: string
-  detail: AbsItemDetail | undefined
+  detail: AbsItemInfo | undefined
   toggle: () => void
   seek: (sec: number) => void
   minimize: () => void

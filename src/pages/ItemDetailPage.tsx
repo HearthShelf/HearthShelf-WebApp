@@ -102,8 +102,8 @@ export function ItemDetailPage() {
   const [showBookmarks, setShowBookmarks] = useState(false)
   const { bookmarks, removeBookmark } = useBookmarks(itemId ?? null)
 
-  // Lean shape for the global player (tracks/chapters/progress).
-  const { data: playable } = useQuery({
+  // Chapters, under the key the player page shares.
+  const { data: info } = useQuery({
     queryKey: ['abs-item', target?.serverId, itemId],
     queryFn: () => getItemDetail(target!, itemId as string),
     enabled: Boolean(target && itemId),
@@ -205,7 +205,7 @@ export function ItemDetailPage() {
   const authorId = data.authorId
   const narrator = data.narrator
   const series = data.series
-  const chapters: EditableChapter[] = (playable?.chapters ?? []).map((c) => ({
+  const chapters: EditableChapter[] = (info?.chapters ?? []).map((c) => ({
     title: c.title,
     start: c.startSec,
     end: c.endSec,
@@ -275,24 +275,8 @@ export function ItemDetailPage() {
   const playChapter = (start: number) => {
     if (player.now?.itemId === data.id && player.now?.serverId === target.serverId) {
       player.seekTo(start)
-    } else if (playable) {
-      player.play({
-        serverId: target.serverId,
-        serverUrl: target.serverUrl,
-        itemId: playable.id,
-        libraryId: playable.libraryId,
-        title: playable.title,
-        author: playable.author,
-        narrator: playable.narrator,
-        coverUrl: playable.coverUrl,
-        tracks: playable.tracks,
-        fallbackTracks: playable.fallbackTracks,
-        chapters: playable.chapters,
-        totalDurationSec: playable.durationSec,
-        startAtSec: start,
-        autoplay: true,
-        playSessionId: playable.playSessionId,
-      })
+    } else {
+      void ui.playItem(data.id, { startAtSec: start })
     }
   }
 

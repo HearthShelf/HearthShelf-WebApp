@@ -5,6 +5,7 @@ import { ABS_SOCKET_EVENTS } from '@hearthshelf/core'
 import { useActiveServer } from '@/hooks/useActiveServer'
 import { usePlayer } from '@/player/PlayerProvider'
 import { getAbsToken, clearAbsToken } from '@/lib/absTokens'
+import { markSessionEnded } from '@/api/absLibrary'
 import { connectServer } from '@/lib/connectServer'
 
 interface ProgressEvent {
@@ -62,6 +63,9 @@ export function useLiveProgress() {
         .then((token) => socket.emit(ABS_SOCKET_EVENTS.auth, token))
         .catch(() => socket.disconnect())
     })
+    socket.on(ABS_SOCKET_EVENTS.userSessionClosed, (sessionId: unknown) => {
+      if (typeof sessionId === 'string') markSessionEnded(sessionId)
+    })
     socket.on(ABS_SOCKET_EVENTS.userItemProgressUpdated, (ev: ProgressEvent) => {
       if (refreshTimer !== null) window.clearTimeout(refreshTimer)
       refreshTimer = window.setTimeout(() => {
@@ -84,7 +88,18 @@ export function useLiveProgress() {
       p.seekTo(at)
     })
 
+    // A browser that keeps the page for its Back button cuts the connection and
+    // logs an error, so hang up first and reconnect if the page returns.
+    const onPageHide = () => socket.disconnect()
+    const onPageShow = (e: PageTransitionEvent) => {
+      if (e.persisted) socket.connect()
+    }
+    window.addEventListener('pagehide', onPageHide)
+    window.addEventListener('pageshow', onPageShow)
+
     return () => {
+      window.removeEventListener('pagehide', onPageHide)
+      window.removeEventListener('pageshow', onPageShow)
       if (refreshTimer !== null) window.clearTimeout(refreshTimer)
       socket.removeAllListeners()
       socket.disconnect()

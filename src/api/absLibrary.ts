@@ -16,7 +16,12 @@ import {
 } from './absClient'
 import { getAbsToken } from '@/lib/absTokens'
 import { dedupeForServer } from '@/lib/duplicates'
-import { inoFromContentUrl, partsFitSession, trackIndexForPosition } from '@/lib/bookParts'
+import {
+  inoFromContentUrl,
+  partsFitSession,
+  trackIndexForPosition,
+  type BookParts,
+} from '@/lib/bookParts'
 import { getBookParts, prepareBookPart } from './absParts'
 import type {
   ABSBookMetadata,
@@ -386,7 +391,8 @@ export interface AbsChapter {
   endSec: number
 }
 
-export interface AbsItemDetail {
+/** What a page shows about a book. Reading it has no side effects. */
+export interface AbsItemInfo {
   id: string
   /** The book's library (picks its starting speed). */
   libraryId: string
@@ -401,21 +407,25 @@ export interface AbsItemDetail {
   description: string
   durationSec: number
   coverUrl: string | null
+  chapters: AbsChapter[]
+  /** Saved position for this user, if any. */
+  progress: { currentTimeSec: number; isFinished: boolean } | null
+  /** Lowercased ebook format ("epub", "pdf", ...) when the item has an ebook
+   *  file, else null. The reader only opens epub, so callers gate on
+   *  `ebookFormat === 'epub'` rather than mere presence. */
+  ebookFormat: string | null
+}
+
+/** A book opened for playing: its info plus a live play session and its audio. */
+export interface AbsPlayableItem extends AbsItemInfo {
   tracks: AbsTrack[]
   /** The book's original file(s) when `tracks` are the server's quick-start
    *  parts. The player switches to these if a part fails to load, so a broken
    *  or slow parts cache never stops the book from playing. */
   fallbackTracks?: AbsTrack[]
-  chapters: AbsChapter[]
-  /** Saved position for this user, if any. */
-  progress: { currentTimeSec: number; isFinished: boolean } | null
   /** The open play session's id - sync/close it to accrue listening time + a
    *  session record. Null when no session opened (e.g. a book with no audio). */
   playSessionId: string | null
-  /** Lowercased ebook format ("epub", "pdf", ...) when the item has an ebook
-   *  file, else null. The reader only opens epub, so callers gate on
-   *  `ebookFormat === 'epub'` rather than mere presence. */
-  ebookFormat: string | null
 }
 
 interface RawChapter {
@@ -467,21 +477,33 @@ interface RawPlaySession {
   }>
 }
 
-/** Outcome of a play-session sync, so the caller can drive the sync-status pill
- *  and reopen a session ABS has forgotten (404) instead of retrying it forever. */
-export type SyncResult = 'ok' | 'gone' | 'failed'
+/** Outcome of a play-session sync, so the caller can drive the sync-status pill.
+ *  'gone': the session is over, open a new one. 'replaced': this tab is opening
+ *  another book, so there is nothing to do. 'failed': could not reach ABS. */
+export type SyncResult = 'ok' | 'gone' | 'replaced' | 'failed'
+
+// ABS keeps one open session per device: opening another ends the last one, and
+// it answers 404 for a session that has ended. So we remember what has ended and
+// never ask about it again.
+const endedSessions = new Set<string>()
+const syncsInFlight = new Map<string, Promise<SyncResult>>()
+/** The session this tab has open, per server. */
+const openSessions = new Map<string, string>()
+/** Sessions ended by a newer one that is opening right now. */
+const replacedSessions = new Set<string>()
+
+/** ABS ended this session (its socket says so, or we saw a 404). */
+export function markSessionEnded(sessionId: string): void {
+  endedSessions.add(sessionId)
+}
 
 /**
  * Report listened time to an open play session. THIS is what makes ABS count
  * listening time and create a session record (the stateless progress PATCH only
- * moves the resume point - it never accrues stats/sessions).
- *
- * Returns 'ok' on success, 'gone' when ABS no longer knows this session id (404 -
- * server restarted or it expired; the caller should reopen a fresh session), or
- * 'failed' for any other error (offline / connection dropped - the caller should
- * bank the listened-time and go red).
+ * moves the resume point - it never accrues stats/sessions). Sends nothing for a
+ * session already known to be over.
  */
-export async function syncPlaySession(
+export function syncPlaySession(
   t: AbsTarget,
   sessionId: string,
   currentTimeSec: number,
@@ -489,21 +511,29 @@ export async function syncPlaySession(
   durationSec: number,
   opts?: { keepalive?: boolean },
 ): Promise<SyncResult> {
-  try {
-    await absPost(
-      t,
-      `/api/session/${encodeURIComponent(sessionId)}/sync`,
-      {
-        currentTime: currentTimeSec,
-        timeListened: timeListenedSec,
-        duration: durationSec,
-      },
-      opts,
-    )
-    return 'ok'
-  } catch (e) {
-    return e instanceof AbsError && e.status === 404 ? 'gone' : 'failed'
-  }
+  if (replacedSessions.has(sessionId)) return Promise.resolve('replaced')
+  if (endedSessions.has(sessionId)) return Promise.resolve('gone')
+  const sync = absPost(
+    t,
+    `/api/session/${encodeURIComponent(sessionId)}/sync`,
+    {
+      currentTime: currentTimeSec,
+      timeListened: timeListenedSec,
+      duration: durationSec,
+    },
+    opts,
+  )
+    .then((): SyncResult => 'ok')
+    .catch((e: unknown): SyncResult => {
+      if (!(e instanceof AbsError && e.status === 404)) return 'failed'
+      markSessionEnded(sessionId)
+      return replacedSessions.has(sessionId) ? 'replaced' : 'gone'
+    })
+    .finally(() => {
+      if (syncsInFlight.get(sessionId) === sync) syncsInFlight.delete(sessionId)
+    })
+  syncsInFlight.set(sessionId, sync)
+  return sync
 }
 
 const PLAY_MIME = ['audio/mpeg', 'audio/mp4', 'audio/aac', 'audio/flac', 'audio/ogg']
@@ -518,33 +548,66 @@ const PLAY_MIME = ['audio/mpeg', 'audio/mp4', 'audio/aac', 'audio/flac', 'audio/
  * without a session to sync.
  */
 export async function openPlaySession(t: AbsTarget, itemId: string): Promise<string | null> {
+  return (await startSession(t, itemId))?.id ?? null
+}
+
+/** Ask ABS for a play session, retiring the one this tab had open first. */
+async function startSession(t: AbsTarget, itemId: string): Promise<RawPlaySession | null> {
+  const previous = openSessions.get(t.serverId)
+  const retire = previous !== undefined && !endedSessions.has(previous)
+  if (previous !== undefined && retire) {
+    replacedSessions.add(previous)
+    await syncsInFlight.get(previous)
+  }
   const session = await absPost<RawPlaySession>(
     t,
     `/api/items/${encodeURIComponent(itemId)}/play`,
     { deviceInfo: playDeviceInfo(), supportedMimeTypes: PLAY_MIME },
   ).catch(() => null)
-  return session?.id ?? null
+  if (session?.id) {
+    openSessions.set(t.serverId, session.id)
+    if (previous !== undefined) endedSessions.add(previous)
+  }
+  if (previous !== undefined && retire) {
+    if (!session?.id) replacedSessions.delete(previous)
+    // The old book can still tick until the new one takes over the player. After
+    // that, a tick means it never did, and the old book needs a new session.
+    else window.setTimeout(() => replacedSessions.delete(previous), 15_000)
+  }
+  return session
 }
 
 /**
- * Close an open play session (on stop / unmount / real tab teardown). `keepalive`
- * lets the request survive a `pagehide`/tab-close, where a plain fetch would
- * otherwise be cancelled mid-flight - see PlayerProvider's pagehide handler, the
- * main caller for that case. Best-effort.
+ * Close an open play session (on stop / unmount / real tab teardown).
+ * `takeListened` hands over the listened time ABS has not been told about yet;
+ * it is read only once a sync already on its way has settled, so that time is
+ * never counted twice. `leaving` is for a page that is going away and cannot
+ * wait. Best-effort.
  */
 export async function closePlaySession(
   t: AbsTarget,
   sessionId: string,
   currentTimeSec: number,
-  timeListenedSec: number,
+  takeListened: () => number,
   durationSec: number,
+  opts?: { leaving?: boolean },
 ): Promise<void> {
+  if (endedSessions.has(sessionId)) return
+  const inFlight = syncsInFlight.get(sessionId)
+  endedSessions.add(sessionId)
+  let timeListened = 0
+  if (!inFlight) timeListened = takeListened()
+  else if (!opts?.leaving) {
+    // The sync itself may find the session already over.
+    if ((await inFlight) === 'gone') return
+    timeListened = takeListened()
+  }
   await absPost(
     t,
     `/api/session/${encodeURIComponent(sessionId)}/close`,
     {
       currentTime: currentTimeSec,
-      timeListened: timeListenedSec,
+      timeListened,
       duration: durationSec,
     },
     { keepalive: true },
@@ -584,23 +647,50 @@ export async function syncLocalSessions(t: AbsTarget, sessions: LocalSession[]):
   })
 }
 
-export async function getItemDetail(t: AbsTarget, itemId: string): Promise<AbsItemDetail> {
+function getRawItem(t: AbsTarget, itemId: string): Promise<RawItemDetail> {
+  return absGet<RawItemDetail>(
+    t,
+    `/api/items/${encodeURIComponent(itemId)}?expanded=1&include=progress`,
+  )
+}
+
+/** The quick-start part holding this position. */
+function partAt(parts: BookParts, positionSec: number) {
+  const starts = parts.parts.map((p) => p.start)
+  return parts.parts[trackIndexForPosition(starts, positionSec)]
+}
+
+/**
+ * A book's info, for showing it. Never opens a play session: ABS allows one per
+ * device, so that would end the session of whatever is playing.
+ */
+export async function getItemDetail(t: AbsTarget, itemId: string): Promise<AbsItemInfo> {
+  const r = await getRawItem(t, itemId)
+  // Get the part we'd resume in ready now, so pressing play doesn't wait for it.
+  if ((r.media?.duration ?? 0) > 0) {
+    const progress = r.userMediaProgress
+    const resumeAt = progress?.isFinished ? 0 : (progress?.currentTime ?? 0)
+    void getBookParts(t, itemId)
+      .then((parts) => {
+        const part = parts && partAt(parts, resumeAt)
+        if (part) prepareBookPart(t, itemId, part.index)
+      })
+      .catch(() => {})
+  }
+  return mapItemInfo(t, r)
+}
+
+/** Open a book to play it now: this starts a play session on the server. */
+export async function openItemForPlay(t: AbsTarget, itemId: string): Promise<AbsPlayableItem> {
   // Metadata comes from the item endpoint; playable tracks + true duration come
   // from a play session (ABS only exposes streamable tracks there). The quick-
   // start parts list (HearthShelf servers only) is asked for alongside, so it
   // adds no wait of its own.
   const [r, session, parts] = await Promise.all([
-    absGet<RawItemDetail>(
-      t,
-      `/api/items/${encodeURIComponent(itemId)}?expanded=1&include=progress`,
-    ),
-    absPost<RawPlaySession>(t, `/api/items/${encodeURIComponent(itemId)}/play`, {
-      deviceInfo: playDeviceInfo(),
-      supportedMimeTypes: PLAY_MIME,
-    }).catch(() => null),
+    getRawItem(t, itemId),
+    startSession(t, itemId),
     getBookParts(t, itemId),
   ])
-  const md = r.media?.metadata
   const sessionTracks = session?.audioTracks ?? []
   let tracks: AbsTrack[] = sessionTracks.map((tr) => ({
     ino: String(tr.index),
@@ -611,9 +701,6 @@ export async function getItemDetail(t: AbsTarget, itemId: string): Promise<AbsIt
     url: absMediaUrl(t, tr.contentUrl),
     path: tr.contentUrl,
   }))
-  // Prefer the session's chapters/duration (authoritative); fall back to the
-  // item endpoint's chapters when no session (e.g. a book with no audio).
-  const rawChapters = session?.chapters ?? r.media?.chapters ?? []
   const durationSec = session?.duration ?? tracks.reduce((s, tr) => s + tr.durationSec, 0)
   let fallbackTracks: AbsTrack[] | undefined
   // A very long single-file book: play the server's small parts instead of the
@@ -640,15 +727,36 @@ export async function getItemDetail(t: AbsTarget, itemId: string): Promise<AbsIt
     const resumeAt = r.userMediaProgress?.isFinished
       ? 0
       : (r.userMediaProgress?.currentTime ?? session?.currentTime ?? 0)
-    const resumePart =
-      parts.parts[
-        trackIndexForPosition(
-          parts.parts.map((p) => p.start),
-          resumeAt,
-        )
-      ]
-    prepareBookPart(t, itemId, resumePart.index)
+    prepareBookPart(t, itemId, partAt(parts, resumeAt).index)
   }
+  const info = mapItemInfo(t, r)
+  return {
+    ...info,
+    durationSec,
+    tracks,
+    fallbackTracks,
+    // The session's chapters are the authoritative ones.
+    chapters: session?.chapters ? mapChapters(session.chapters) : info.chapters,
+    progress:
+      info.progress ??
+      (session?.currentTime != null
+        ? { currentTimeSec: session.currentTime, isFinished: false }
+        : null),
+    playSessionId: session?.id ?? null,
+  }
+}
+
+function mapChapters(raw: RawChapter[]): AbsChapter[] {
+  return raw.map((c) => ({
+    id: c.id,
+    title: c.title || `Chapter ${c.id + 1}`,
+    startSec: c.start ?? 0,
+    endSec: c.end ?? 0,
+  }))
+}
+
+function mapItemInfo(t: AbsTarget, r: RawItemDetail): AbsItemInfo {
+  const md = r.media?.metadata
   const firstSeries = md?.series?.[0]
   return {
     id: r.id,
@@ -664,25 +772,15 @@ export async function getItemDetail(t: AbsTarget, itemId: string): Promise<AbsIt
       ? { id: firstSeries.id, name: firstSeries.name, sequence: firstSeries.sequence }
       : null,
     description: md?.description || '',
-    durationSec,
+    durationSec: r.media?.duration ?? 0,
     coverUrl: itemCoverUrl(t, r.id, 480),
-    tracks,
-    fallbackTracks,
-    chapters: rawChapters.map((c) => ({
-      id: c.id,
-      title: c.title || `Chapter ${c.id + 1}`,
-      startSec: c.start ?? 0,
-      endSec: c.end ?? 0,
-    })),
+    chapters: mapChapters(r.media?.chapters ?? []),
     progress: r.userMediaProgress
       ? {
           currentTimeSec: r.userMediaProgress.currentTime ?? 0,
           isFinished: Boolean(r.userMediaProgress.isFinished),
         }
-      : session?.currentTime != null
-        ? { currentTimeSec: session.currentTime, isFinished: false }
-        : null,
-    playSessionId: session?.id ?? null,
+      : null,
     ebookFormat: (r.media?.ebookFile?.ebookFormat ?? r.media?.ebookFormat)?.toLowerCase() || null,
   }
 }

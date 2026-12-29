@@ -2,6 +2,7 @@ import { useState, useEffect, useRef, useCallback } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import ePub, { type Book, type Rendition, type NavItem } from 'epubjs'
+import DefaultViewManager from 'epubjs/src/managers/default/index'
 import {
   ABS_ENDPOINTS,
   cfiStorageKey,
@@ -54,6 +55,33 @@ const SWIPE_MIN = 40
 // page rather than ten.
 const WHEEL_QUIET_MS = 220
 
+// epub.js cleans up on the page's `unload` event, which browsers now refuse and
+// log. We destroy the rendition ourselves, so only its scroll listener is needed.
+class ViewManager extends DefaultViewManager {
+  addEventListeners() {
+    const add = window.addEventListener
+    window.addEventListener = (type: string, ...rest: unknown[]) => {
+      if (type !== 'unload') Reflect.apply(add, window, [type, ...rest])
+    }
+    try {
+      super.addEventListeners()
+    } finally {
+      window.addEventListener = add
+    }
+  }
+}
+
+// The reader never runs a book's own scripts. Taking them out keeps the browser
+// from logging an error for each one it blocks.
+function removeScripts(doc: Document) {
+  for (const el of [...doc.scripts]) el.remove()
+  doc.querySelectorAll('*').forEach((el) => {
+    for (const { name, value } of [...el.attributes]) {
+      if (/^on/i.test(name) || /^\s*javascript:/i.test(value)) el.removeAttribute(name)
+    }
+  })
+}
+
 interface ReaderPageProps {
   // When set, the reader renders as an inline "read along" panel (e.g. beside
   // the desktop player) instead of the full-screen route: a close (X) button,
@@ -65,6 +93,9 @@ interface ReaderPageProps {
   // player. Its two buttons are full screen and back to the cover.
   textOnly?: boolean
   onClose?: () => void
+  // Any touch on the book's text. Those land inside the content iframe, so a
+  // host that fades when idle would never see them.
+  onActivity?: () => void
 }
 
 export function ReaderPage({
@@ -72,6 +103,7 @@ export function ReaderPage({
   inline,
   textOnly,
   onClose,
+  onActivity,
 }: ReaderPageProps = {}) {
   const params = useParams()
   const itemId = itemIdProp ?? params.itemId
@@ -104,6 +136,8 @@ export function ReaderPage({
   // per rendition (inside the content iframe) and so cannot close over state.
   const turnRef = useRef<(dir: 1 | -1) => void>(() => {})
   const keyRef = useRef<(e: KeyboardEvent) => void>(() => {})
+  const activityRef = useRef(onActivity)
+  activityRef.current = onActivity
 
   // Paged mode: the wheel turns pages instead of scrolling.
   const wheelRef = useRef({ locked: false, timer: 0 })
@@ -224,6 +258,7 @@ export function ReaderPage({
         }
         book = ePub(buf)
         bookRef.current = book
+        book.spine.hooks.content.register(removeScripts)
         const paged = prefs.layout === 'paged'
         rendition = book.renderTo(viewer, {
           width: '100%',
@@ -232,6 +267,7 @@ export function ReaderPage({
           spread: paged ? 'auto' : 'none',
           minSpreadWidth: MIN_SPREAD_WIDTH * scale,
           allowScriptedContent: false,
+          manager: ViewManager,
         })
         renditionRef.current = rendition
         setRendition(rendition)
@@ -242,6 +278,7 @@ export function ReaderPage({
         rendition.hooks.content.register((contents) => {
           const doc = contents.document
           doc.addEventListener('keydown', (e) => keyRef.current(e))
+          doc.addEventListener('pointerdown', () => activityRef.current?.(), { passive: true })
           if (!paged) return
           doc.addEventListener('wheel', onWheel, { passive: false })
           let startX = 0
