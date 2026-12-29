@@ -9,6 +9,7 @@ import {
   pluginIdleText,
   pluginProgressText,
   pluginReadyText,
+  pluginSizeText,
   type HSPluginAction,
   type HSPluginProgress,
   type HSPluginStatus,
@@ -114,7 +115,7 @@ export function PluginCard({ target, plugin }: { target: AbsTarget; plugin: HSPl
         ) : (
           <>
             <p className="job-desc" style={{ margin: 'var(--s3) 0 var(--s4)' }}>
-              Downloads about {Math.round(plugin.downloadBytes / 1e6)} MB. {about.adding}
+              Downloads about {pluginSizeText(plugin.downloadBytes)}. {about.adding}
             </p>
             <button
               className="btn btn-primary"
