@@ -1,10 +1,15 @@
 import { useState, useRef, useMemo, useCallback, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
+import { useQuery } from '@tanstack/react-query'
 import { useMediaUI } from '@/components/shared/MediaUIContext'
 import { useSettingsStore } from '@/store/settingsStore'
 import { useQueueStore, type QueueMode, type AutoRuleId } from '@/store/queueStore'
 import { useBookmarks } from '@/hooks/useBookmarks'
 import { useSleepTimer } from '@/hooks/useSleepTimer'
+import { useBookInPlayer } from '@/hooks/useBookInPlayer'
+import { ReaderPage } from '@/pages/ReaderPage'
+import { useActiveServer } from '@/hooks/useActiveServer'
+import { getReadAlong, readAlongKey } from '@/api/absReadAlong'
 import { SpeedPopover, SleepPopover } from '@/components/player/PlayerPopovers'
 import { RecentListens } from '@/components/player/RecentListens'
 import { SyncStatusPill } from '@/components/player/SyncStatusPill'
@@ -405,6 +410,16 @@ export function MobilePlayer({
   // Read along only works for an epub - the reader can't open a pdf or any
   // other ebook format ABS may hold.
   const hasEbook = detail?.ebookFormat === 'epub'
+  const { target } = useActiveServer()
+  // With timings the page can stand in for the cover and follow the audio.
+  const { data: timings } = useQuery({
+    queryKey: readAlongKey(target?.serverId ?? '', libraryItemId),
+    queryFn: () => getReadAlong(target!, libraryItemId),
+    enabled: Boolean(target) && hasEbook,
+    staleTime: 10 * 60 * 1000,
+  })
+  const [bookInPlayer, setBookInPlayer] = useBookInPlayer()
+  const showBook = bookInPlayer && !!timings && !car
   const ACT: Record<ActionKey, { icon: string; label: string; on: () => void }> = {
     chapters: { icon: 'list', label: 'Chapters', on: () => setSheet('chapters') },
     speed: { icon: 'speed', label: speedLabel, on: () => setSheet('speed') },
@@ -415,8 +430,12 @@ export function MobilePlayer({
     },
     readalong: {
       icon: 'menu_book',
-      label: 'Read along',
-      on: () => navigate(`/reader/${libraryItemId}`),
+      label: showBook ? 'Cover' : 'Read along',
+      on: () => {
+        setSheet(null)
+        if (timings) setBookInPlayer(!bookInPlayer)
+        else navigate(`/reader/${libraryItemId}`)
+      },
     },
     recent: { icon: 'history', label: 'Recent', on: () => setSheet('recent') },
     details: { icon: 'info', label: 'Details', on: () => navigate(`/book/${libraryItemId}`) },
@@ -540,172 +559,195 @@ export function MobilePlayer({
           padding: '0 24px',
         }}
       >
-        <div
-          style={{
-            position: 'relative',
-            width: 'min(216px, calc(var(--vw) * 60))',
-            aspectRatio: '1 / 1',
-            flex: 'none',
-          }}
-        >
-          {skipHotspots && (
-            <>
-              <div
-                onPointerDown={() => onHotspot(-1)}
-                title={`Double-tap: back ${skipBack}s`}
-                style={{
-                  position: 'absolute',
-                  top: 0,
-                  bottom: 0,
-                  right: '100%',
-                  width: 'calc(var(--vw) * 50)',
-                  zIndex: 3,
-                  cursor: 'pointer',
-                }}
-              />
-              <div
-                onPointerDown={() => onHotspot(1)}
-                title={`Double-tap: forward ${skipFwd}s`}
-                style={{
-                  position: 'absolute',
-                  top: 0,
-                  bottom: 0,
-                  left: '100%',
-                  width: 'calc(var(--vw) * 50)',
-                  zIndex: 3,
-                  cursor: 'pointer',
-                }}
-              />
-            </>
-          )}
-          {next && (
-            <div
-              style={{
-                position: 'absolute',
-                inset: 0,
-                borderRadius: 18,
-                overflow: 'hidden',
-                zIndex: 1,
-                transform: nextT,
-                opacity: nextOp,
-                transition: 'transform .35s ease, opacity .35s ease',
-                boxShadow: '0 26px 60px -20px rgba(0,0,0,0.6)',
-              }}
-            >
-              <Cover
-                itemId={next.libraryItemId}
-                title={next.title}
-                fs={13}
-                style={{ width: '100%', height: '100%', borderRadius: 0 }}
-              />
-            </div>
-          )}
+        {showBook ? (
           <div
-            onPointerDown={(e) => {
-              py.current = e.clientY
-            }}
-            onPointerUp={(e) => {
-              const dy = py.current != null ? e.clientY - py.current : 0
-              py.current = null
-              if (dy < -40) {
-                setCar(true)
-                return
-              }
-              // A tap (no swipe) toggles play when the user opted in. The
-              // bookmark button and status pill stop propagation, so they win.
-              if (tapArtworkTogglesPlay && Math.abs(dy) < 12) toggle()
-            }}
             style={{
-              position: 'absolute',
-              inset: 0,
+              alignSelf: 'stretch',
+              flex: 1,
+              minHeight: 0,
+              margin: '4px -8px 0',
               borderRadius: 18,
               overflow: 'hidden',
-              zIndex: 2,
-              transformOrigin: 'bottom left',
-              transform: curT,
-              opacity: curOp,
-              transition: 'transform .35s ease, opacity .35s ease',
-              touchAction: 'none',
-              boxShadow:
-                '0 26px 60px -20px color-mix(in oklab, var(--glow-accent, var(--accent)) 72%, #000)',
             }}
           >
-            <Cover
+            <ReaderPage
+              key={libraryItemId}
               itemId={libraryItemId}
-              title={title}
-              fs={13}
-              style={{ width: '100%', height: '100%', borderRadius: 0 }}
+              inline
+              textOnly
+              onClose={() => setBookInPlayer(false)}
             />
+          </div>
+        ) : (
+          <>
             <div
               style={{
-                position: 'absolute',
-                left: 9,
-                bottom: 9,
-                display: 'flex',
-                alignItems: 'center',
-                gap: 7,
-                padding: '5px 10px 5px 8px',
-                borderRadius: 999,
-                background: 'rgba(12,10,8,0.6)',
-                backdropFilter: 'blur(6px)',
-                color: '#fff',
+                position: 'relative',
+                width: 'min(216px, calc(var(--vw) * 60))',
+                aspectRatio: '1 / 1',
+                flex: 'none',
               }}
             >
-              <span className={'mp-eq' + (isPlaying ? ' on' : '')}>
-                <i />
-                <i />
-                <i />
-              </span>
-              <span style={{ fontSize: 11, fontWeight: 600, letterSpacing: '0.02em' }}>
-                {isPlaying ? 'Playing' : 'Paused'}
-              </span>
+              {skipHotspots && (
+                <>
+                  <div
+                    onPointerDown={() => onHotspot(-1)}
+                    title={`Double-tap: back ${skipBack}s`}
+                    style={{
+                      position: 'absolute',
+                      top: 0,
+                      bottom: 0,
+                      right: '100%',
+                      width: 'calc(var(--vw) * 50)',
+                      zIndex: 3,
+                      cursor: 'pointer',
+                    }}
+                  />
+                  <div
+                    onPointerDown={() => onHotspot(1)}
+                    title={`Double-tap: forward ${skipFwd}s`}
+                    style={{
+                      position: 'absolute',
+                      top: 0,
+                      bottom: 0,
+                      left: '100%',
+                      width: 'calc(var(--vw) * 50)',
+                      zIndex: 3,
+                      cursor: 'pointer',
+                    }}
+                  />
+                </>
+              )}
+              {next && (
+                <div
+                  style={{
+                    position: 'absolute',
+                    inset: 0,
+                    borderRadius: 18,
+                    overflow: 'hidden',
+                    zIndex: 1,
+                    transform: nextT,
+                    opacity: nextOp,
+                    transition: 'transform .35s ease, opacity .35s ease',
+                    boxShadow: '0 26px 60px -20px rgba(0,0,0,0.6)',
+                  }}
+                >
+                  <Cover
+                    itemId={next.libraryItemId}
+                    title={next.title}
+                    fs={13}
+                    style={{ width: '100%', height: '100%', borderRadius: 0 }}
+                  />
+                </div>
+              )}
+              <div
+                onPointerDown={(e) => {
+                  py.current = e.clientY
+                }}
+                onPointerUp={(e) => {
+                  const dy = py.current != null ? e.clientY - py.current : 0
+                  py.current = null
+                  if (dy < -40) {
+                    setCar(true)
+                    return
+                  }
+                  // A tap (no swipe) toggles play when the user opted in. The
+                  // bookmark button and status pill stop propagation, so they win.
+                  if (tapArtworkTogglesPlay && Math.abs(dy) < 12) toggle()
+                }}
+                style={{
+                  position: 'absolute',
+                  inset: 0,
+                  borderRadius: 18,
+                  overflow: 'hidden',
+                  zIndex: 2,
+                  transformOrigin: 'bottom left',
+                  transform: curT,
+                  opacity: curOp,
+                  transition: 'transform .35s ease, opacity .35s ease',
+                  touchAction: 'none',
+                  boxShadow:
+                    '0 26px 60px -20px color-mix(in oklab, var(--glow-accent, var(--accent)) 72%, #000)',
+                }}
+              >
+                <Cover
+                  itemId={libraryItemId}
+                  title={title}
+                  fs={13}
+                  style={{ width: '100%', height: '100%', borderRadius: 0 }}
+                />
+                <div
+                  style={{
+                    position: 'absolute',
+                    left: 9,
+                    bottom: 9,
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 7,
+                    padding: '5px 10px 5px 8px',
+                    borderRadius: 999,
+                    background: 'rgba(12,10,8,0.6)',
+                    backdropFilter: 'blur(6px)',
+                    color: '#fff',
+                  }}
+                >
+                  <span className={'mp-eq' + (isPlaying ? ' on' : '')}>
+                    <i />
+                    <i />
+                    <i />
+                  </span>
+                  <span style={{ fontSize: 11, fontWeight: 600, letterSpacing: '0.02em' }}>
+                    {isPlaying ? 'Playing' : 'Paused'}
+                  </span>
+                </div>
+                <button
+                  title="Bookmark this moment"
+                  onClick={addBookmark}
+                  onPointerUp={(e) => e.stopPropagation()}
+                  onPointerDown={(e) => e.stopPropagation()}
+                  style={{
+                    position: 'absolute',
+                    top: 9,
+                    right: 9,
+                    width: 36,
+                    height: 36,
+                    borderRadius: 999,
+                    border: 'none',
+                    cursor: 'pointer',
+                    background: 'rgba(12,10,8,0.5)',
+                    backdropFilter: 'blur(6px)',
+                    color: '#fff',
+                    display: 'inline-flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <Icon name="bookmark_add" style={{ fontSize: 19 }} />
+                </button>
+              </div>
             </div>
+
             <button
-              title="Bookmark this moment"
-              onClick={addBookmark}
-              onPointerUp={(e) => e.stopPropagation()}
-              onPointerDown={(e) => e.stopPropagation()}
+              onClick={() => setCar(true)}
               style={{
-                position: 'absolute',
-                top: 9,
-                right: 9,
-                width: 36,
-                height: 36,
-                borderRadius: 999,
-                border: 'none',
-                cursor: 'pointer',
-                background: 'rgba(12,10,8,0.5)',
-                backdropFilter: 'blur(6px)',
-                color: '#fff',
+                marginTop: 10,
                 display: 'inline-flex',
                 alignItems: 'center',
-                justifyContent: 'center',
+                gap: 5,
+                border: 'none',
+                background: 'transparent',
+                color: 'var(--text-muted)',
+                fontSize: 10,
+                fontWeight: 600,
+                letterSpacing: '0.14em',
+                textTransform: 'uppercase',
+                cursor: 'pointer',
               }}
             >
-              <Icon name="bookmark_add" style={{ fontSize: 19 }} />
+              <Icon name="keyboard_arrow_up" style={{ fontSize: 16 }} /> Car mode
             </button>
-          </div>
-        </div>
-
-        <button
-          onClick={() => setCar(true)}
-          style={{
-            marginTop: 10,
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: 5,
-            border: 'none',
-            background: 'transparent',
-            color: 'var(--text-muted)',
-            fontSize: 10,
-            fontWeight: 600,
-            letterSpacing: '0.14em',
-            textTransform: 'uppercase',
-            cursor: 'pointer',
-          }}
-        >
-          <Icon name="keyboard_arrow_up" style={{ fontSize: 16 }} /> Car mode
-        </button>
+          </>
+        )}
 
         <div style={{ textAlign: 'center', marginTop: 8, maxWidth: 300 }}>
           <h1

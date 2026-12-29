@@ -11,6 +11,8 @@ import { useSleepTimer } from '@/hooks/useSleepTimer'
 import { SpeedPopover, SleepPopover, VolumePopover } from '@/components/player/PlayerPopovers'
 import { SyncStatusPill } from '@/components/player/SyncStatusPill'
 import { RecentListens } from '@/components/player/RecentListens'
+import { PanelHead } from '@/components/player/PanelHead'
+import { ReadAlongPanel } from '@/components/player/ReadAlongPanel'
 import { MobilePlayer } from '@/components/player/MobilePlayer'
 import { ManualQueueEditor } from '@/components/player/ManualQueueEditor'
 import { RecomputeQueueButton } from '@/components/settings/AutoQueueInfo'
@@ -89,31 +91,6 @@ function OverflowTitle({ children }: { children: string }) {
       title={children}
     >
       <span ref={text}>{children}</span>
-    </div>
-  )
-}
-
-function PanelHead({
-  icon,
-  title,
-  sub,
-  onClose,
-}: {
-  icon: string
-  title: string
-  sub?: string
-  onClose: () => void
-}) {
-  return (
-    <div className="pp-head">
-      <Icon name={icon} />
-      <div className="pp-htext">
-        <div className="pp-title">{title}</div>
-        {sub && <div className="pp-sub">{sub}</div>}
-      </div>
-      <button className="icon-btn" onClick={onClose}>
-        <Icon name="close" />
-      </button>
     </div>
   )
 }
@@ -1356,36 +1333,13 @@ export function PlayerPage() {
             onClose={() => setPanel(null)}
           />
         )}
-        {panel === 'reader' && (
-          <div className="pp-inner pp-reader">
-            <PanelHead icon="menu_book" title="Read along" onClose={() => setPanel(null)} />
-            <div
-              style={{
-                display: 'flex',
-                flexDirection: 'column',
-                alignItems: 'center',
-                textAlign: 'center',
-                gap: 14,
-                padding: '48px 24px',
-                color: 'var(--text-muted)',
-              }}
-            >
-              <Icon name="auto_stories" style={{ fontSize: 42, opacity: 0.5 }} />
-              <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--text)' }}>
-                Read in browser
-              </div>
-              <div style={{ fontSize: 13, maxWidth: 280, lineHeight: 1.5 }}>
-                Open this book in the in-browser reader. Jump to where the audio is from inside the
-                reader.
-              </div>
-              <button
-                className="btn btn-primary"
-                onClick={() => navigate(`/reader/${libraryItemId}`)}
-              >
-                <Icon name="menu_book" fill /> Open reader
-              </button>
-            </div>
-          </div>
+        {panel === 'reader' && target && libraryItemId && (
+          <ReadAlongPanel
+            key={libraryItemId}
+            target={target}
+            itemId={libraryItemId}
+            onClose={() => setPanel(null)}
+          />
         )}
         {panel === 'details' && (
           <div className="pp-inner">

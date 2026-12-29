@@ -1,6 +1,8 @@
 import { useNavigate } from 'react-router-dom'
 import type { AbsLibraryItem } from '@/api/absLibrary'
 import { Cover, tintFor } from '@/components/shared/Cover'
+import { useReadAlongBooks } from '@/hooks/useReadAlongBooks'
+import { READ_ALONG_GOLD } from '@hearthshelf/core'
 import { Icon } from '@/components/common/Icon'
 import { AvatarStack } from '@/components/common/AvatarStack'
 import { useMediaUI } from '@/components/shared/MediaUIContext'
@@ -50,6 +52,7 @@ export function BookTile({
   const { title, authorName } = item.media.metadata
   const hasEbook = !!item.media.ebookFormat
   const ebookOnly = hasEbook && item.media.numAudioFiles === 0
+  const followsAudio = useReadAlongBooks().has(item.id)
   const open = () => ui.openItem(item.id)
   const authorHref = authorId ? (ui.authorHref?.(authorId) ?? `/author/${authorId}`) : null
   const stop = (fn: () => void) => (e: React.MouseEvent) => {
@@ -93,7 +96,14 @@ export function BookTile({
             {hasEbook && !anySelected && (
               <button
                 className={'cv-fmt' + (ebookOnly ? ' solo' : '')}
-                title={ebookOnly ? 'Read - ebook' : 'Audiobook + ebook'}
+                title={
+                  ebookOnly
+                    ? 'Read - ebook'
+                    : followsAudio
+                      ? 'Audiobook + ebook that follows the audio'
+                      : 'Audiobook + ebook'
+                }
+                style={followsAudio ? { color: READ_ALONG_GOLD } : undefined}
                 onClick={stop(open)}
               >
                 <Icon name={ebookOnly ? 'menu_book' : 'auto_stories'} fill />

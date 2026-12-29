@@ -36,6 +36,8 @@ import { PersonCard, type Person } from '@/components/library/PersonCard'
 import { PersonEditModal, PersonDeleteModal } from '@/components/library/PersonModals'
 import { MergeModal, type MergeItem } from '@/components/common/MergeModal'
 import { Dropdown, MItem } from '@/components/common/Dropdown'
+import { useReadAlongBooks } from '@/hooks/useReadAlongBooks'
+import { READ_ALONG_GOLD } from '@hearthshelf/core'
 import { Icon } from '@/components/common/Icon'
 import { LoadingSpinner } from '@/components/common/LoadingSpinner'
 import { ErrorState } from '@/components/common/ErrorState'
@@ -111,6 +113,7 @@ function initialsOf(name: string): string {
 }
 
 export function LibraryPage() {
+  const followsAudio = useReadAlongBooks()
   const { target } = useActiveServer()
   const navigate = useNavigate()
   const [params] = useSearchParams()
@@ -1011,7 +1014,15 @@ export function LibraryPage() {
                               <div className="ll-title">
                                 {m.title}
                                 {ebookFormatOf(b) && (
-                                  <span className="ll-ebook" title={`${ebookFormatOf(b)} ebook`}>
+                                  <span
+                                    className="ll-ebook"
+                                    title={`${ebookFormatOf(b)} ebook${followsAudio.has(b.id) ? ' that follows the audio' : ''}`}
+                                    style={
+                                      followsAudio.has(b.id)
+                                        ? { color: READ_ALONG_GOLD }
+                                        : undefined
+                                    }
+                                  >
                                     <Icon name="auto_stories" fill />
                                     {ebookFormatOf(b)}
                                   </span>

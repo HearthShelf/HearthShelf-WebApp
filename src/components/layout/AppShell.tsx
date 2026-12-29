@@ -139,7 +139,8 @@ export function AppShell() {
           <Outlet />
         </div>
       </div>
-      {!carShell && !hideMiniPlayer && <MiniPlayer />}
+      {/* The reader has no audio controls of its own, so it always gets the bar. */}
+      {!carShell && (!hideMiniPlayer || pathname.startsWith('/reader/')) && <MiniPlayer />}
       {/* MobileNav (bottom tab bar + "More" drawer) lives at the .app level, a
           sibling of the mini-player - NOT inside .main - so its drawer can layer
           ABOVE the mini-player. Nested in .main it was trapped in .main's lower
