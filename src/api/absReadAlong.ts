@@ -1,5 +1,5 @@
 /**
- * Read+Listen sentence timings (GET /hs/readalong/:itemId on the HearthShelf
+ * Read with audio sentence timings (GET /hs/readalong/:itemId on the HearthShelf
  * backend). Null when the book has none, or the server predates the feature, so
  * the reader simply behaves as a plain reader.
  */

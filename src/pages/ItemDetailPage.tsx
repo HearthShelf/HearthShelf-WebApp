@@ -33,6 +33,7 @@ import { ChapterEditorModal, type EditableChapter } from '@/components/library/C
 import { Modal } from '@/components/common/Modal'
 import { RecentListens } from '@/components/player/RecentListens'
 import { LoadingSpinner } from '@/components/common/LoadingSpinner'
+import { MakeEbookButton } from '@/components/library/MakeEbookButton'
 import { ErrorState } from '@/components/common/ErrorState'
 import { NotesSection } from '@/components/library/NotesSection'
 import { ClubSection } from '@/components/library/ClubSection'
@@ -457,6 +458,17 @@ export function ItemDetailPage() {
               <button className="pill" onClick={() => navigate(`/reader/${data.id}`)}>
                 <Icon name="menu_book" /> Read
               </button>
+            )}
+            {isServerAdmin && !hasEbook && tracks.length > 0 && (
+              <MakeEbookButton
+                target={target}
+                itemId={data.id}
+                onReady={() => {
+                  void refetch()
+                  void qc.invalidateQueries({ queryKey: ['abs-item', target.serverId, data.id] })
+                }}
+                onToast={show}
+              />
             )}
             <button
               className={'pill' + (finished ? ' on' : '')}

@@ -33,6 +33,7 @@ import { ConfigMeta } from '@/pages/config/ConfigMeta'
 import { ConfigRss } from '@/pages/config/ConfigRss'
 import { ConfigAuth } from '@/pages/config/ConfigAuth'
 import { ConfigQuestGiver } from '@/pages/config/ConfigQuestGiver'
+import { ConfigPlugins } from '@/pages/config/ConfigPlugins'
 import { ConfigHosted } from '@/pages/config/ConfigHosted'
 import { ConfigCommunity } from '@/pages/config/ConfigCommunity'
 import { ConfigServerStats, ConfigLibraryStats } from '@/pages/config/ConfigStats'
@@ -175,6 +176,7 @@ function ConfigShellBody({ menuMode = false }: { menuMode?: boolean }) {
       label: 'Features',
       items: [
         { id: 'questgiver', icon: 'explore', label: 'QuestGiver' },
+        { id: 'plugins', icon: 'extension', label: 'Plugins' },
         { id: 'connect', icon: 'hub', label: 'HearthShelf Connect' },
       ],
     },
@@ -248,6 +250,8 @@ function ConfigShellBody({ menuMode = false }: { menuMode?: boolean }) {
         return <ConfigAuth />
       case 'questgiver':
         return <ConfigQuestGiver />
+      case 'plugins':
+        return <ConfigPlugins />
       case 'connect':
         return <ConfigHosted />
       case 'community':

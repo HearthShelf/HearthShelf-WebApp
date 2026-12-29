@@ -7,7 +7,7 @@ import { setAbsToken } from '@/lib/absTokens'
 import { ReaderPage } from '@/pages/ReaderPage'
 import type { LinkedServer } from '@/types/server'
 
-// DEV-ONLY harness for Read+Listen: the real reader and the real player against
+// DEV-ONLY harness for Read with audio: the real reader and the real player against
 // any server that answers /api/items/:id, its ebook and audio, and
 // /hs/readalong/:id. Pass ?server=<origin>&item=<id>&token=<token>&at=<seconds>.
 // Gated to import.meta.env.DEV in the router.
@@ -24,7 +24,7 @@ function Harness({ server, item, at }: { server: string; item: string; at: numbe
       serverId: SERVER_ID,
       serverUrl: server,
       itemId: item,
-      title: 'Read+Listen harness',
+      title: 'Read with audio harness',
       coverUrl: null,
       tracks: [
         { ino: '1', index: 1, startOffsetSec: 0, durationSec: 41295, url: `${server}/audio` },
