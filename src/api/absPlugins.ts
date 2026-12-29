@@ -6,6 +6,7 @@ import { getAbsToken } from '@/lib/absTokens'
 import type {
   HSAudioTextSettings,
   HSPluginAction,
+  HSPluginHistory,
   HSPluginId,
   HSPluginsResponse,
   HSPluginStatus,
@@ -16,6 +17,7 @@ import type { AbsTarget } from './absLibrary'
 
 export const pluginKeys = {
   all: (serverId: string) => ['plugins', serverId] as const,
+  history: (serverId: string, id: HSPluginId) => ['plugins', serverId, id, 'history'] as const,
   book: (serverId: string, itemId: string) => ['plugins', serverId, 'audio-text', itemId] as const,
 }
 
@@ -60,6 +62,9 @@ export const savePluginSettings = (
 
 export const convertAllBooks = (t: AbsTarget, action: 'convert-all' | 'stop-all') =>
   request<HSPluginStatus>(t, `/audio-text/${action}`, 'POST')
+
+export const getPluginHistory = (t: AbsTarget, id: HSPluginId) =>
+  request<HSPluginHistory>(t, `/${id}/history`).then((r) => r.events)
 
 const bookPath = (itemId: string) => `/audio-text/books/${encodeURIComponent(itemId)}`
 

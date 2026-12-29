@@ -19,6 +19,7 @@ import { formatTimestamp } from '@hearthshelf/core'
 import { Modal } from '@/components/common/Modal'
 import { SuggestChips } from '@/components/common/SuggestChips'
 import { SeriesEditor } from '@/components/library/SeriesEditor'
+import { ItemEbookFiles } from '@/components/library/ItemEbookFiles'
 import { Icon } from '@/components/common/Icon'
 import { ItemMatchTab } from '@/components/library/ItemMatchTab'
 import { ItemCoverTab } from '@/components/library/ItemCoverTab'
@@ -235,7 +236,14 @@ export function ItemEditModal({ target, item, chapters, onClose }: ItemEditModal
         {tab === 'Chapters' && (
           <ChaptersTab chapterCount={chapters.length} onEdit={() => setEditingChapters(true)} />
         )}
-        {tab === 'Files' && <FilesTab target={target} item={item} onChanged={invalidate} />}
+        {tab === 'Files' && (
+          <>
+            {item.audioFiles.length > 0 && (
+              <FilesTab target={target} item={item} onChanged={invalidate} />
+            )}
+            <ItemEbookFiles target={target} item={item} onChanged={invalidate} />
+          </>
+        )}
         {tab === 'Tools' && <ToolsTab target={target} itemId={item.id} />}
         {tab === 'Details' && (
           <div className="form-grid">

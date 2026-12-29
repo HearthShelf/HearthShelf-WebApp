@@ -25,6 +25,7 @@ import { Avatar } from '@/components/common/Avatar'
 import { ImageZoomViewer } from '@/components/common/ImageZoomViewer'
 import { useReadAlongBooks } from '@/hooks/useReadAlongBooks'
 import { READ_ALONG_GOLD } from '@hearthshelf/core'
+import { formatBytes } from '@/lib/bytes'
 import { Icon } from '@/components/common/Icon'
 import { Stars } from '@/components/common/Stars'
 import { StarRating } from '@/components/common/StarRating'
@@ -51,13 +52,6 @@ function formatDuration(seconds: number): string {
   const h = Math.floor(seconds / 3600)
   const m = Math.round((seconds % 3600) / 60)
   return h > 0 ? `${h}h ${m}m` : `${m}m`
-}
-
-function formatBytes(bytes: number): string {
-  if (!bytes) return '0 MB'
-  const mb = bytes / (1024 * 1024)
-  if (mb >= 1024) return `${(mb / 1024).toFixed(1)} GB`
-  return `${mb.toFixed(1)} MB`
 }
 
 /**

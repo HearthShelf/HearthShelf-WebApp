@@ -18,6 +18,7 @@ import {
   normalizeAuthorsPatch,
   type ABSItemMetadataPatch,
   type ABSItemSeriesPatch,
+  type ABSLibraryFile,
 } from '@hearthshelf/core'
 
 export type ItemSeriesPatch = ABSItemSeriesPatch
@@ -77,6 +78,8 @@ export interface BookDetailFull {
   audioFiles: BookAudioFile[]
   ebookFormat: string | null
   ebookFile: BookEbookFile | null
+  /** Every ebook in the book's folder, the one in use included. */
+  ebookFiles: { ino: string; filename: string; size: number }[]
 }
 
 interface RawAudioFile {
@@ -117,6 +120,7 @@ interface RawDetailMetadata {
 
 interface RawDetailItem {
   id: string
+  libraryFiles?: ABSLibraryFile[]
   libraryId?: string
   media?: {
     duration?: number
@@ -189,6 +193,9 @@ export async function getBookDetailFull(t: AbsTarget, itemId: string): Promise<B
     audioFiles,
     ebookFormat: r.media?.ebookFormat ?? ebookFile?.format ?? null,
     ebookFile,
+    ebookFiles: (r.libraryFiles ?? [])
+      .filter((f) => f.fileType === 'ebook')
+      .map((f) => ({ ino: f.ino, filename: f.metadata.filename, size: f.metadata.size })),
   }
 }
 
