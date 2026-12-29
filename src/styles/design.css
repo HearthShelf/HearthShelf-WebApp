@@ -1550,7 +1550,7 @@
   right: 0;
   bottom: 0;
   z-index: 6;
-  height: 84px;
+  height: 100px;
   display: grid;
   container: playbar / inline-size;
   grid-template-columns: minmax(0, 320px) minmax(auto, 1fr) minmax(auto, 320px);
@@ -6653,7 +6653,7 @@
 
 .pp-inner {
   width: var(--panel-w, 440px);
-  height: calc(var(--vh) * 100 - 92px - 84px);
+  height: calc(var(--vh) * 100 - 92px - 100px);
   position: sticky;
   top: var(--s8);
   background: var(--c-high);
@@ -12786,6 +12786,120 @@ select.fld {
   }
 }
 
+/* Home's top card as the live player. The docked bar would only repeat it. */
+.app:has(.hero-player) .playbar {
+  transform: translateY(220%);
+}
+.hero-player .hp-cover {
+  width: 220px;
+  height: 220px;
+  flex: none;
+  border-radius: 16px;
+  box-shadow: var(--shadow-lift);
+  cursor: pointer;
+}
+.hero-player .hp-main {
+  flex: 1;
+  min-width: 0;
+}
+.hero-player .eyebrow {
+  margin-bottom: 6px;
+}
+.hero-player .hero-resume-title,
+.hero-player .hp-sub {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.hero-player .hp-sub {
+  color: var(--text-muted);
+  font-size: 15px;
+  margin-bottom: 14px;
+}
+.hero-player .pb-center {
+  align-items: flex-start;
+  gap: 12px;
+  max-width: 560px;
+}
+.hero-player .pb-controls .pb-skip:first-child {
+  margin-left: -6px;
+}
+.hero-player .pb-time {
+  max-width: none;
+}
+.hero-player .pb-right {
+  justify-content: flex-start;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 16px;
+}
+.hero-player .p-pop.pb-pop {
+  top: calc(100% + 10px);
+  bottom: auto;
+  left: 0;
+  right: auto;
+  z-index: 20;
+  /* The menus set their own height inline, for opening upwards from the bar. */
+  max-height: 360px !important;
+  overflow-y: auto;
+  transform-origin: top left;
+}
+.hero-player.compact {
+  padding: 16px;
+  gap: 18px;
+  align-items: flex-start;
+}
+.hero-player.compact .hp-cover {
+  width: 96px;
+  height: 96px;
+  border-radius: 12px;
+}
+.hero-player.compact .hero-resume-title {
+  font-size: 22px;
+  margin-bottom: 4px;
+}
+
+/* On a phone the docked bar shrinks to a play button and a hairline. The card
+   keeps the full controls, minus the extras the full player has. */
+@media (max-width: 767px) {
+  .hero-player.compact {
+    flex-wrap: nowrap;
+  }
+  .hero-player.compact > .hp-cover {
+    width: 96px !important;
+    height: 96px !important;
+  }
+  .hero-player.compact .hero-resume-title {
+    white-space: normal;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+  }
+  .hero-player .pb-center {
+    flex-direction: column;
+    width: 100%;
+  }
+  .hero-player .pb-controls {
+    gap: 6px;
+  }
+  .hero-player .pb-controls .pb-skip:not(:first-child):not(:last-child) {
+    display: grid;
+  }
+  .hero-player .pb-time {
+    position: relative;
+    left: 0;
+    right: 0;
+  }
+  .hero-player .pb-time .scrub {
+    height: 26px;
+  }
+  .hero-player .pb-time .scrub b,
+  .hero-player .pb-time .scrub .scrub-labels,
+  .hero-player .pb-time span {
+    display: flex;
+  }
+}
+
 /* ---- Batch edit: dimmed (unticked) field rows ---- */
 .field.bf-off label {
   color: var(--text-faint);
@@ -15308,7 +15422,7 @@ select.fld {
 /* The mini player stays up under the full-screen reader; end the page above it
    so it never covers the line being read. */
 .app:has(.playbar:not(.hidden)) .reader:not(.inline) {
-  bottom: 84px;
+  bottom: 100px;
 }
 .pp-reader {
   padding: 0 !important;

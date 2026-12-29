@@ -17,6 +17,8 @@ import { useActiveLibrary } from '@/hooks/useActiveLibrary'
 import { useHomeShelves, useItemsInProgress } from '@/hooks/useLibrary'
 import { useMediaProgress } from '@/hooks/useMediaProgress'
 import { useIsMobile } from '@/hooks/useMediaQuery'
+import { usePlayer } from '@/player/PlayerProvider'
+import { PlayerExtras, TransportControls, currentChapterIndex } from '@/player/PlayerControls'
 import { useMediaUI } from '@/components/shared/MediaUIContext'
 import { useSettingsStore } from '@/store/settingsStore'
 import { useDismissalsStore } from '@/store/dismissalsStore'
@@ -136,10 +138,7 @@ function ResumeHero({ book, progress }: HeroProps) {
           <i style={{ width: Math.min(100, pct * 100) + '%' }} />
         </div>
         <div style={{ display: 'flex', gap: 12 }}>
-          <button
-            className="btn btn-primary"
-            onClick={() => ui.playItem(book.id, { openPlayer: true })}
-          >
+          <button className="btn btn-primary" onClick={() => ui.playItem(book.id)}>
             <Icon name="play_arrow" fill /> {pct > 0 ? 'Resume' : 'Start listening'}
           </button>
           <button className="pill" onClick={open}>
@@ -167,12 +166,12 @@ function CalmHero({ book, progress }: HeroProps) {
       role="button"
       tabIndex={0}
       aria-label={`Resume ${title}`}
-      onClick={() => ui.playItem(book.id, { openPlayer: true })}
+      onClick={() => ui.playItem(book.id)}
       onKeyDown={(e) => {
         if (e.target !== e.currentTarget) return
         if (e.key === 'Enter' || e.key === ' ') {
           e.preventDefault()
-          ui.playItem(book.id, { openPlayer: true })
+          ui.playItem(book.id)
         }
       }}
     >
@@ -199,12 +198,77 @@ function CalmHero({ book, progress }: HeroProps) {
         aria-label={`Play ${title}`}
         onClick={(e) => {
           e.stopPropagation()
-          ui.playItem(book.id, { openPlayer: true })
+          ui.playItem(book.id)
         }}
       >
         <Icon name="play_arrow" fill />
       </button>
     </div>
+  )
+}
+
+// The top card while a book is loaded: the player itself, like the phone app's
+// Home. The docked bar steps aside for it (see .hero-player in design.css).
+function PlayerHero({ compact, books }: { compact: boolean; books: AbsLibraryItem[] }) {
+  const { now, playing, positionSec } = usePlayer()
+  const ui = useMediaUI()
+  const navigate = useNavigate()
+  if (!now) return null
+  const book = books.find((b) => b.id === now.itemId)
+  const chapter = now.chapters[currentChapterIndex(now, positionSec)]
+  const pct = now.totalDurationSec > 0 ? (positionSec / now.totalDurationSec) * 100 : 0
+
+  return (
+    <div
+      data-cv={tintFor(now.title)}
+      className={'hero-resume-card hero-player' + (compact ? ' compact' : '')}
+    >
+      <Cover
+        itemId={now.itemId}
+        overlay={book && <EbookMark item={book} />}
+        title={now.title}
+        author={now.author || undefined}
+        fs={compact ? 6 : 20}
+        className="hp-cover"
+        onClick={() => navigate('/player')}
+      />
+      <div className="hp-main">
+        <div className="eyebrow">{playing ? 'Now playing' : 'Paused'}</div>
+        <h2 className="hero-resume-title">{now.title}</h2>
+        <div className="hp-sub">
+          {[now.author, chapter?.title, `${Math.round(Math.min(100, pct))}% complete`]
+            .filter(Boolean)
+            .join(' · ')}
+        </div>
+        <TransportControls now={now} />
+        <PlayerExtras now={now}>
+          <button className="pill" onClick={() => ui.openItem(now.itemId)}>
+            <Icon name="info" /> Details
+          </button>
+          <button className="pill" onClick={() => navigate('/player')}>
+            <Icon name="open_in_full" /> Full player
+          </button>
+        </PlayerExtras>
+      </div>
+    </div>
+  )
+}
+
+/** Home's top card. Its own component so the ticking position redraws only it. */
+function HomeHero({
+  serverId,
+  book,
+  progress,
+  compact,
+  books,
+}: Partial<HeroProps> & { serverId?: string; compact: boolean; books: AbsLibraryItem[] }) {
+  const { now } = usePlayer()
+  if (now?.title && now.serverId === serverId) return <PlayerHero compact={compact} books={books} />
+  if (!book) return null
+  return compact ? (
+    <CalmHero book={book} progress={progress} />
+  ) : (
+    <ResumeHero book={book} progress={progress} />
   )
 }
 
@@ -562,8 +626,13 @@ export function HomePage() {
         )}
       </div>
 
-      {hero && !compact && <ResumeHero book={hero} progress={heroProgress} />}
-      {hero && compact && <CalmHero book={hero} progress={heroProgress} />}
+      <HomeHero
+        serverId={target?.serverId}
+        book={hero}
+        progress={heroProgress}
+        compact={compact}
+        books={inProgress}
+      />
 
       {isLoading && <LoadingSpinner className="py-12" label="Loading shelves..." />}
       {isError && <ErrorState message="Could not load your shelves." onRetry={refetch} />}
