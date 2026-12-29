@@ -7,10 +7,13 @@ import {
   cfiStorageKey,
   readerDimOpacity,
   audioAnchorFraction,
+  READ_ALONG_COLORS,
 } from '@hearthshelf/core'
 import { useActiveServer } from '@/hooks/useActiveServer'
 import { getBookDetailFull } from '@/api/absBookDetail'
 import { getAbsToken } from '@/lib/absTokens'
+import { getReadAlong, readAlongKey } from '@/api/absReadAlong'
+import { useReadAlong } from '@/hooks/useReadAlong'
 import { usePlayer } from '@/player/PlayerProvider'
 import { useMediaUI } from '@/components/shared/MediaUIContext'
 import {
@@ -72,6 +75,8 @@ export function ReaderPage({ itemId: itemIdProp, inline, onClose }: ReaderPagePr
   const bookRef = useRef<Book | null>(null)
   const renditionRef = useRef<Rendition | null>(null)
 
+  // The live rendition as state, so Read+Listen can attach to each new one.
+  const [rendition, setRendition] = useState<Rendition | null>(null)
   const [loading, setLoading] = useState(true)
   const [loadError, setLoadError] = useState<string | null>(null)
   const [toc, setToc] = useState<NavItem[]>([])
@@ -131,6 +136,25 @@ export function ReaderPage({ itemId: itemIdProp, inline, onClose }: ReaderPagePr
     if (cfi) void rendition.display(cfi)
   }, [audioCurrent, audioDuration])
 
+  // Read+Listen: with sentence timings the page follows the narration exactly.
+  const { data: timings } = useQuery({
+    queryKey: readAlongKey(target?.serverId ?? '', itemId ?? ''),
+    queryFn: () => getReadAlong(target!, itemId as string),
+    enabled: Boolean(target && itemId && hasAudio),
+    staleTime: 10 * 60 * 1000,
+  })
+  const readAlong = useReadAlong({
+    rendition: loading ? null : rendition,
+    timings,
+    clock: audioOn ? { positionSec: audioCurrent, playing: isPlaying, rate: player.rate } : null,
+    color: READ_ALONG_COLORS[prefs.theme],
+    onSeek: (startAtSec) => {
+      if (!itemId) return
+      if (audioOn) player.seekTo(startAtSec)
+      else void ui.playItem(itemId, { openPlayer: false, startAtSec })
+    },
+  })
+
   // ---- Build the epub.js book + rendition once we have an item + viewer ----
   useEffect(() => {
     if (!itemId || !target || !viewerRef.current) return
@@ -182,6 +206,7 @@ export function ReaderPage({ itemId: itemIdProp, inline, onClose }: ReaderPagePr
           allowScriptedContent: false,
         })
         renditionRef.current = rendition
+        setRendition(rendition)
 
         // Wheel, swipe and keys over the text land inside the content iframe,
         // never reaching our own listeners, so attach them to each section's
@@ -297,6 +322,7 @@ export function ReaderPage({ itemId: itemIdProp, inline, onClose }: ReaderPagePr
       book?.destroy()
       bookRef.current = null
       renditionRef.current = null
+      setRendition(null)
     }
     // Recreate when the book or the flow-affecting layout changes. The token is
     // read fresh (getAbsToken) so auth refreshes don't churn the rendition.
@@ -431,7 +457,7 @@ export function ReaderPage({ itemId: itemIdProp, inline, onClose }: ReaderPagePr
             {audioDuration > 0 && (
               <button
                 className="rd-btn rd-icon"
-                onClick={jumpToAudioSpot}
+                onClick={readAlong.active ? readAlong.follow : jumpToAudioSpot}
                 title="Jump to where the audio is"
               >
                 <Icon name="my_location" />
@@ -520,6 +546,16 @@ export function ReaderPage({ itemId: itemIdProp, inline, onClose }: ReaderPagePr
           }
         />
         <div className="reader-dim" style={{ opacity: dim }} />
+        {readAlong.active && !readAlong.following && (
+          <button
+            type="button"
+            onClick={readAlong.follow}
+            className="absolute bottom-4 left-1/2 z-10 flex -translate-x-1/2 items-center gap-2 rounded-full border px-4 py-2 text-sm font-medium shadow-lg"
+            style={{ background: theme.surface, color: theme.ink, borderColor: theme.line }}
+          >
+            <Icon name="my_location" /> Back to the narration
+          </button>
+        )}
       </div>
 
       <div className="rd-pagebar">
