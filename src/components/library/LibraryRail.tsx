@@ -10,6 +10,7 @@
 import { useState } from 'react'
 import type { AbsLibraryItem } from '@/api/absLibrary'
 import { Icon } from '@/components/common/Icon'
+import { useReadAlongBooks } from '@/hooks/useReadAlongBooks'
 import {
   FILTER_GROUPS,
   FILTER_FLAGS,
@@ -117,7 +118,8 @@ function GroupSection({
   setFilter: (f: string) => void
 }) {
   const [expanded, setExpanded] = useState(false)
-  const values = group.values(items)
+  const followsAudio = useReadAlongBooks()
+  const values = group.values(items, followsAudio)
   if (values.length === 0) return null
 
   // Keep the active value visible even when it sorts below the cap.

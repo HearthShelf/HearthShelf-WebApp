@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import type { AbsLibraryItem } from '@/api/absLibrary'
 import { Icon } from '@/components/common/Icon'
+import { useReadAlongBooks } from '@/hooks/useReadAlongBooks'
 import {
   FILTER_GROUPS,
   FILTER_FLAGS,
@@ -60,6 +61,7 @@ export function LibraryFilterMenu({
 }) {
   const [open, setOpen] = useState(false)
   const [sub, setSub] = useState<string | null>(null)
+  const followsAudio = useReadAlongBooks()
 
   useEffect(() => {
     if (!open) return
@@ -140,7 +142,7 @@ export function LibraryFilterMenu({
               </button>
               <div className="mp-sep" />
               <div className="mp-label">{group.label}</div>
-              {group.values(items).map((v) => {
+              {group.values(items, followsAudio).map((v) => {
                 const key = `${group.id}|${v}`
                 return (
                   <FilterItem

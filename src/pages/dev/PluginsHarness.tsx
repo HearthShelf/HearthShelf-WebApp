@@ -7,6 +7,7 @@ import { useMediaUI } from '@/components/shared/MediaUIContext'
 import { useApplySettings } from '@/hooks/useApplySettings'
 import { setAbsToken } from '@/lib/absTokens'
 import { ConfigPlugins } from '@/pages/config/ConfigPlugins'
+import { HomePage } from '@/pages/HomePage'
 import { ItemDetailPage } from '@/pages/ItemDetailPage'
 import { LibraryPage } from '@/pages/LibraryPage'
 import { PlayerPage } from '@/pages/PlayerPage'
@@ -16,6 +17,7 @@ import type { LinkedServer } from '@/types/server'
 // DEV-ONLY harness for plugins: the real pages and player against a HearthShelf
 // server that allows this origin (HS_APP_ORIGIN), without signing in to the app.
 //   /dev/plugins?server=<origin>&token=<admin token>     the admin page
+//   /dev/plugins/home?server=...&token=...               Home
 //   /dev/plugins/library?server=...&token=...            the library
 //   /dev/plugins/book/<itemId>?server=...&token=...      a book
 //   /dev/plugins/reader/<itemId>?server=...&token=...    its reader
@@ -75,6 +77,7 @@ export function PluginsHarness() {
               </div>
             }
           />
+          <Route path="home" element={<HomePage />} />
           <Route path="library" element={<LibraryPage />} />
           <Route path="book/:itemId" element={<ItemDetailPage />} />
           <Route path="reader/:itemId" element={<ReaderPage />} />

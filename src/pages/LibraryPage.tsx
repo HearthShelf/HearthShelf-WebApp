@@ -310,7 +310,7 @@ export function LibraryPage() {
     }
     if (status === 'hidden') list = list.filter((it) => hiddenItems.has(it.id))
     else if (status === 'not-hidden') list = list.filter((it) => !hiddenItems.has(it.id))
-    list = applyLibraryFilter(list, filter, (id) => progressById.get(id))
+    list = applyLibraryFilter(list, filter, (id) => progressById.get(id), followsAudio)
 
     const lastName = (n: string) => n.trim().split(/\s+/).pop() ?? n
     const cmp: Record<LibrarySort, (a: AbsLibraryItem, b: AbsLibraryItem) => number> = {
@@ -343,7 +343,7 @@ export function LibraryPage() {
     }
     if (desc) sorted.reverse()
     return sorted
-  }, [allItems, prog, filter, sort, desc, progressById, status, hiddenItems])
+  }, [allItems, prog, filter, sort, desc, progressById, followsAudio, status, hiddenItems])
 
   // Derive authors / narrators from the full item set.
   const derivePeople = (field: 'authorName' | 'narratorName'): DerivedPerson[] => {
