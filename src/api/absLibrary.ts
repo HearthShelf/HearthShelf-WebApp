@@ -547,12 +547,20 @@ const PLAY_MIME = ['audio/mpeg', 'audio/mp4', 'audio/aac', 'audio/flac', 'audio/
  * Returns null if ABS refuses (e.g. offline) - the caller just keeps playing
  * without a session to sync.
  */
-export async function openPlaySession(t: AbsTarget, itemId: string): Promise<string | null> {
-  return (await startSession(t, itemId))?.id ?? null
+export async function openPlaySession(
+  t: AbsTarget,
+  itemId: string,
+  episodeId?: string,
+): Promise<string | null> {
+  return (await startSession(t, itemId, episodeId))?.id ?? null
 }
 
 /** Ask ABS for a play session, retiring the one this tab had open first. */
-async function startSession(t: AbsTarget, itemId: string): Promise<RawPlaySession | null> {
+async function startSession(
+  t: AbsTarget,
+  itemId: string,
+  episodeId?: string,
+): Promise<RawPlaySession | null> {
   const previous = openSessions.get(t.serverId)
   const retire = previous !== undefined && !endedSessions.has(previous)
   if (previous !== undefined && retire) {
@@ -561,7 +569,8 @@ async function startSession(t: AbsTarget, itemId: string): Promise<RawPlaySessio
   }
   const session = await absPost<RawPlaySession>(
     t,
-    `/api/items/${encodeURIComponent(itemId)}/play`,
+    `/api/items/${encodeURIComponent(itemId)}/play` +
+      (episodeId ? `/${encodeURIComponent(episodeId)}` : ''),
     { deviceInfo: playDeviceInfo(), supportedMimeTypes: PLAY_MIME },
   ).catch(() => null)
   if (session?.id) {
@@ -622,7 +631,8 @@ export async function closePlaySession(
 export interface LocalSession {
   id: string
   libraryItemId: string
-  mediaType: 'book'
+  episodeId?: string
+  mediaType: 'book' | 'podcast'
   displayTitle: string
   duration: number
   currentTime: number
@@ -792,13 +802,18 @@ function mapItemInfo(t: AbsTarget, r: RawItemDetail): AbsItemInfo {
  * position that went stale while the tab sat paused. Returns null if the item
  * has no progress record yet.
  */
+const progressPath = (itemId: string, episodeId?: string) =>
+  `/api/me/progress/${encodeURIComponent(itemId)}` +
+  (episodeId ? `/${encodeURIComponent(episodeId)}` : '')
+
 export async function getItemProgress(
   t: AbsTarget,
   itemId: string,
+  episodeId?: string,
 ): Promise<{ currentTimeSec: number; isFinished: boolean } | null> {
   const data = await absGet<{ currentTime?: number; isFinished?: boolean } | null>(
     t,
-    `/api/me/progress/${encodeURIComponent(itemId)}`,
+    progressPath(itemId, episodeId),
   )
   if (!data) return null
   return {
@@ -813,10 +828,11 @@ export async function saveProgress(
   itemId: string,
   currentTimeSec: number,
   durationSec: number,
+  episodeId?: string,
 ): Promise<void> {
   // ABS keeps `progress` apart from `currentTime` and leaves it untouched unless
   // it is sent, so send both or every reader of the fraction sees a stale value.
-  await absPatch(t, `/api/me/progress/${encodeURIComponent(itemId)}`, {
+  await absPatch(t, progressPath(itemId, episodeId), {
     currentTime: currentTimeSec,
     duration: durationSec,
     ...(durationSec > 0 && { progress: Math.min(1, Math.max(0, currentTimeSec / durationSec)) }),
@@ -863,6 +879,8 @@ export async function resetItemProgress(t: AbsTarget, itemId: string): Promise<v
 /** One item's listening progress, as ABS returns it in /api/me. */
 export interface MediaProgress {
   libraryItemId: string
+  /** Set for podcast episodes. */
+  episodeId?: string | null
   duration: number
   /** 0..1 fraction complete. */
   progress: number
@@ -873,6 +891,7 @@ export interface MediaProgress {
 interface RawMeResponse {
   mediaProgress?: Array<{
     libraryItemId: string
+    episodeId?: string | null
     duration?: number
     progress?: number
     currentTime?: number
@@ -888,6 +907,7 @@ export async function getMediaProgress(t: AbsTarget): Promise<MediaProgress[]> {
   const data = await absGet<RawMeResponse>(t, '/api/me')
   return (data.mediaProgress ?? []).map((p) => ({
     libraryItemId: p.libraryItemId,
+    episodeId: p.episodeId,
     duration: p.duration ?? 0,
     progress: progressFraction(p),
     currentTime: p.currentTime ?? 0,
@@ -1123,6 +1143,7 @@ interface RawFullMetadata {
   genres?: string[]
   language?: string | null
   explicit?: boolean
+  asin?: string | null
 }
 
 interface RawFullItem {
@@ -1179,6 +1200,7 @@ function mapFullItem(r: RawFullItem): AbsLibraryItem {
         genres: md.genres ?? [],
         language: md.language ?? null,
         explicit: Boolean(md.explicit),
+        asin: md.asin ?? null,
       },
       coverPath: r.media?.coverPath ?? null,
       tags: r.media?.tags ?? [],

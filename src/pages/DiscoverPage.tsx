@@ -22,7 +22,11 @@ import { DiscoverAiTile } from '@/components/discover/DiscoverAiTile'
 import { useRatings, useSetRating } from '@/hooks/useRatings'
 import { DiscoverSearch } from '@/components/discover/DiscoverSearch'
 import { useIgnoredItemIds } from '@/hooks/useIgnoredItemIds'
-import { buildDiscoverShelves, rankDiscoverShelves } from '@hearthshelf/core'
+import {
+  buildDiscoverShelves,
+  ownedIndexFromLibraryItems,
+  rankDiscoverShelves,
+} from '@hearthshelf/core'
 
 export function DiscoverPage() {
   const { target } = useActiveServer()
@@ -44,16 +48,7 @@ export function DiscoverPage() {
 
   const items = useMemo(() => data?.results ?? [], [data])
   const byId = useMemo(() => new Map(items.map((it) => [it.id, it])), [items])
-  const ownedKeys = useMemo(
-    () =>
-      new Set(
-        items.map((it) => {
-          const m = it.media.metadata
-          return ((m.title ?? '') + '|' + (m.authorName ?? '')).toLowerCase()
-        }),
-      ),
-    [items],
-  )
+  const ownedIndex = useMemo(() => ownedIndexFromLibraryItems(items), [items])
   // Books in series the user ignored. Ignore means "no interest", so they drop
   // out of every row here while staying in the library and in search.
   const ignoredIds = useIgnoredItemIds(discoverEnabled)
@@ -134,7 +129,7 @@ export function DiscoverPage() {
         </p>
       </div>
 
-      {target && <DiscoverSearch target={target} ownedKeys={ownedKeys} />}
+      {target && <DiscoverSearch target={target} ownedIndex={ownedIndex} />}
 
       {qgEnabled && <QuestGiverEntry totalFinished={profile.totalFin} />}
 

@@ -1,4 +1,8 @@
+import { useMemo } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
+import { useQuery } from '@tanstack/react-query'
+import { EMPTY_OWNED_INDEX, ownedIndexFromLibraryItems } from '@hearthshelf/core'
+import { getAllLibraryItemsFull } from '@/api/absLibrary'
 import { useActiveServer } from '@/hooks/useActiveServer'
 import { useActiveLibrary } from '@/hooks/useActiveLibrary'
 import { useLibrarySearchFull, useDebounced } from '@/hooks/useLibrary'
@@ -53,6 +57,18 @@ export function SearchPage() {
     enabled,
   )
 
+  // Shares the Library page's copy of the whole library.
+  const { data: library } = useQuery({
+    queryKey: ['library-all-items', target?.serverId, activeId],
+    queryFn: () => getAllLibraryItemsFull(target!, activeId as string),
+    enabled,
+    staleTime: 60 * 1000,
+  })
+  const ownedIndex = useMemo(
+    () => (library ? ownedIndexFromLibraryItems(library.results) : EMPTY_OWNED_INDEX),
+    [library],
+  )
+
   if (!target) return null
 
   const books = data?.books ?? []
@@ -61,14 +77,6 @@ export function SearchPage() {
   const narrators = data?.narrators ?? []
   const hasResults =
     books.length > 0 || series.length > 0 || authors.length > 0 || narrators.length > 0
-
-  // Owned-title keys so the external lane never lists books we already have.
-  const ownedKeys = new Set(
-    books.map((item) => {
-      const m = item.media.metadata
-      return ((m.title ?? '') + '|' + (m.authorName ?? '')).toLowerCase()
-    }),
-  )
 
   return (
     <div className="page fade-in" style={{ paddingTop: 24 }}>
@@ -186,7 +194,7 @@ export function SearchPage() {
       )}
 
       {q.length >= 2 && (
-        <ExternalSearchLane target={target} query={debouncedQ} ownedKeys={ownedKeys} />
+        <ExternalSearchLane target={target} query={debouncedQ} ownedIndex={ownedIndex} />
       )}
 
       {toast && (

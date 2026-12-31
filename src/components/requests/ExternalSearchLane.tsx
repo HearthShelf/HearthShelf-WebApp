@@ -6,13 +6,17 @@ import { useRmabEnabled } from '@/hooks/useRmab'
 import { useSettingsStore } from '@/store/settingsStore'
 import { RequestConfirmModal } from '@/components/requests/RequestConfirmModal'
 import type { AbsTarget } from '@/api/absLibrary'
-import type { HSAudibleSearchResult } from '@hearthshelf/core'
+import {
+  isOwnedExternalResult,
+  type HSAudibleSearchResult,
+  type OwnedIndex,
+} from '@hearthshelf/core'
 
 interface ExternalSearchLaneProps {
   target: AbsTarget
   query: string
-  // Owned-title keys ("title|author", lowercased) to dedupe against the library.
-  ownedKeys: Set<string>
+  // The whole library, not one search's hits (see core's lib/ownedMatch.ts).
+  ownedIndex: OwnedIndex
 }
 
 // One catalog result card. Opens the request/buy modal on click when the request
@@ -82,7 +86,7 @@ function ResultTile({
 // "Not in your library" lane. Searches the Audible catalog (HearthShelf's own
 // lookup, so it works whether or not the request backend is connected) and shows
 // titles you don't own. Gated by the searchExternalSources setting; fails soft.
-export function ExternalSearchLane({ target, query, ownedKeys }: ExternalSearchLaneProps) {
+export function ExternalSearchLane({ target, query, ownedIndex }: ExternalSearchLaneProps) {
   const externalOn = useSettingsStore((s) => s.searchExternalSources)
   const canRequest = useRmabEnabled()
   const [confirm, setConfirm] = useState<HSAudibleSearchResult | null>(null)
@@ -99,9 +103,7 @@ export function ExternalSearchLane({ target, query, ownedKeys }: ExternalSearchL
 
   if (!enabled) return null
 
-  const results = (data?.results ?? []).filter(
-    (r) => !ownedKeys.has((r.title + '|' + r.author).toLowerCase()),
-  )
+  const results = (data?.results ?? []).filter((r) => !isOwnedExternalResult(ownedIndex, r))
   if (results.length === 0) return null
 
   return (
