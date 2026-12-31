@@ -486,7 +486,7 @@ export function MobilePlayer({
           zIndex: 0,
           pointerEvents: 'none',
           background:
-            'radial-gradient(125% 70% at 50% -10%, color-mix(in oklab, var(--glow-accent, var(--accent)) calc(var(--glow-strength, 60) * 1%), transparent) 0%, transparent 60%)',
+            'radial-gradient(125% 70% at 50% -10%, color-mix(in oklab, var(--glow-accent, var(--accent)) calc(var(--glow-strength, 60) * var(--glow-level, 1) * 1%), transparent) 0%, transparent 60%)',
         }}
       />
 
@@ -1556,7 +1556,7 @@ export function MobilePlayer({
               zIndex: 0,
               pointerEvents: 'none',
               background:
-                'radial-gradient(120% 60% at 50% -6%, color-mix(in oklab, var(--glow-accent, var(--accent)) calc((var(--glow-strength, 60) + 22) * 1%), transparent) 0%, transparent 62%)',
+                'radial-gradient(120% 60% at 50% -6%, color-mix(in oklab, var(--glow-accent, var(--accent)) calc((var(--glow-strength, 60) + 22) * var(--glow-level, 1) * 1%), transparent) 0%, transparent 62%)',
             }}
           />
           <div

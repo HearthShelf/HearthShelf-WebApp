@@ -31,6 +31,8 @@ export function useApplySettings(nowItemId?: string | null) {
   const accentMode = useSettingsStore((s) => s.accentMode)
   const accentHex = useSettingsStore((s) => s.accentHex)
 
+  const glow = useSettingsStore((s) => s.glow)
+
   const chosen = accentHex || EMBER
   const effectiveAccent = accentMode === 'dynamic' && nowItemId ? coverHue(nowItemId) : chosen
 
@@ -42,5 +44,7 @@ export function useApplySettings(nowItemId?: string | null) {
     root.style.setProperty('--ring', effectiveAccent)
     root.style.setProperty('--on-accent', onColor(effectiveAccent))
     root.style.setProperty('--primary-foreground', onColor(effectiveAccent))
-  }, [theme, effectiveAccent])
+    // The share of the theme's own glow to show; 60 is the slider's top.
+    root.style.setProperty('--glow-level', String(glow / 60))
+  }, [theme, effectiveAccent, glow])
 }

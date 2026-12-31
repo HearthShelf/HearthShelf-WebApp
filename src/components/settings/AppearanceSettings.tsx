@@ -3,10 +3,9 @@ import {
   ACCENT_PRESETS,
   type Theme,
   type CoverStyle,
-  type GlowMode,
 } from '@/store/settingsStore'
 import { Icon } from '@/components/common/Icon'
-import { SetRow, Seg, Toggle, Slider } from '@/components/settings/controls'
+import { SetRow, Seg, Slider } from '@/components/settings/controls'
 
 export function AppearanceSettings() {
   const s = useSettingsStore()
@@ -64,27 +63,16 @@ export function AppearanceSettings() {
 
         <SetRow
           title="Cover-glow intensity"
-          desc="How strongly cover colours bloom behind artwork."
+          desc={
+            s.theme === 'oled'
+              ? 'OLED stays pure black, so it has no glow.'
+              : 'How strongly colour glows at the top of each page.'
+          }
           control={null}
           stacked
         >
           <Slider value={s.glow} min={0} max={60} onChange={(v) => set('glow', v)} />
         </SetRow>
-
-        <SetRow
-          title="Cover glow style"
-          desc="Gradient blooms live; Image is the lighter-weight option."
-          control={
-            <Seg<GlowMode>
-              value={s.glowMode}
-              onChange={(v) => set('glowMode', v)}
-              options={[
-                { value: 'gradient', label: 'Gradient' },
-                { value: 'image', label: 'Image' },
-              ]}
-            />
-          }
-        />
 
         <SetRow
           title="Cover style"
@@ -99,12 +87,6 @@ export function AppearanceSettings() {
               ]}
             />
           }
-        />
-
-        <SetRow
-          title="Card background"
-          desc="Show a subtle surface behind book cards and shelf items."
-          control={<Toggle on={s.cardBg} onChange={(v) => set('cardBg', v)} />}
         />
       </div>
     </section>

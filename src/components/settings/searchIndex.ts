@@ -128,16 +128,8 @@ export const SETTINGS_INDEX: SettingEntry[] = [
     sectionLabel: 'Appearance',
     icon: 'palette',
     title: 'Cover-glow intensity',
-    desc: 'How strongly cover colours bloom behind artwork.',
+    desc: 'How strongly colour glows at the top of each page.',
     keywords: 'glow bloom artwork colour color',
-  },
-  {
-    section: 'appearance',
-    sectionLabel: 'Appearance',
-    icon: 'palette',
-    title: 'Cover glow style',
-    desc: 'Gradient blooms live; Image is the lighter-weight option.',
-    keywords: 'glow gradient image performance',
   },
   {
     section: 'appearance',
@@ -146,14 +138,6 @@ export const SETTINGS_INDEX: SettingEntry[] = [
     title: 'Cover style',
     desc: 'Float artwork on the page, or sit it on cards.',
     keywords: 'floating cards artwork',
-  },
-  {
-    section: 'appearance',
-    sectionLabel: 'Appearance',
-    icon: 'palette',
-    title: 'Card background',
-    desc: 'Show a subtle surface behind book cards and shelf items.',
-    keywords: 'cards surface shelf',
   },
 
   // ---- Notifications

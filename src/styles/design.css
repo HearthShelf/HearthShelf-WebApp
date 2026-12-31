@@ -148,7 +148,12 @@
     background 0.7s ease;
   background: radial-gradient(
     120% 80% at 50% -18%,
-    color-mix(in oklab, var(--glow-accent) calc(var(--glow-strength) * 1%), transparent) 0%,
+    color-mix(
+        in oklab,
+        var(--glow-accent) calc(var(--glow-strength) * var(--glow-level, 1) * 1%),
+        transparent
+      )
+      0%,
     transparent 62%
   );
 }
@@ -1052,6 +1057,20 @@
 }
 .b-meta {
   padding: 12px 2px 0;
+}
+/* Cover style "Cards": each book sits on its own surface. */
+.app.cards .book {
+  background: var(--c-low);
+  border: 1px solid var(--hairline);
+  border-radius: var(--r-card);
+  overflow: hidden;
+}
+.app.cards .book .cover {
+  box-shadow: none;
+  border-radius: 0;
+}
+.app.cards .book .b-meta {
+  padding: 10px 12px 12px;
 }
 .b-title {
   font-size: 14px;

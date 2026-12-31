@@ -9,6 +9,7 @@ import { useConnectActiveServer } from '@/hooks/useConnectActiveServer'
 import { useApplySettings } from '@/hooks/useApplySettings'
 import { useSettingsSync } from '@/hooks/useSettingsSync'
 import { useQueueSync } from '@/hooks/useQueueSync'
+import { useSleepTimerEngine } from '@/hooks/useSleepTimer'
 import { useNotePops } from '@/hooks/useNotePops'
 import { useLiveProgress } from '@/hooks/useLiveProgress'
 import { useProviderAvatarSync } from '@/hooks/useProviderAvatarSync'
@@ -58,6 +59,7 @@ export function AppShell() {
   // User can hide the docked mini player; the full player stays reachable from
   // the player nav / a book's Play button.
   const hideMiniPlayer = useSettingsStore((s) => s.hideMiniPlayer)
+  const coverStyle = useSettingsStore((s) => s.coverStyle)
 
   // Display scale: shrinks the app when the browser's pixel ratio inflates it
   // (see useDisplayScale). Applied here rather than on the player, because a car
@@ -109,6 +111,7 @@ export function AppShell() {
   // Toast when playback crosses a club note (deep-links into the club room).
   useNotePops()
   useLiveProgress()
+  useSleepTimerEngine()
   // Keep the connected server's copy of our sign-in photo current, so every
   // in-app avatar (which reads from the server, never Clerk directly) has
   // something to show without requiring a visit to Settings first.
@@ -118,6 +121,7 @@ export function AppShell() {
     <div
       className={
         'app' +
+        (coverStyle === 'cards' ? ' cards' : '') +
         (isMobile ? ' has-mobile-nav' : '') +
         (navCollapsed && !isMobile ? ' nav-collapsed' : '') +
         // car-mode: active on ANY route (drives the large-touch nav tiles + the
