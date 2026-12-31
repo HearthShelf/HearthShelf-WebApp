@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useSettingsStore, type ScrubberScope } from '@/store/settingsStore'
 import { useActiveServer } from '@/hooks/useActiveServer'
@@ -13,6 +14,8 @@ export function PlaybackSettings() {
   const s = useSettingsStore()
   const set = s.set
   const { target } = useActiveServer()
+  const [custom, setCustom] = useState(!SPEED_PRESETS.includes(s.defaultSpeed))
+  const customSpeed = custom || !SPEED_PRESETS.includes(s.defaultSpeed)
   const { data: libraries = [] } = useQuery({
     queryKey: ['abs-libraries', target?.serverId],
     queryFn: () => getLibraries(target as NonNullable<typeof target>),
@@ -38,8 +41,11 @@ export function PlaybackSettings() {
           desc="The rate a fresh book starts at."
           control={
             <Seg<number>
-              value={SPEED_PRESETS.includes(s.defaultSpeed) ? s.defaultSpeed : 0}
-              onChange={(v) => (v === 0 ? set('defaultSpeed', 1) : set('defaultSpeed', v))}
+              value={customSpeed ? 0 : s.defaultSpeed}
+              onChange={(v) => {
+                setCustom(v === 0)
+                if (v !== 0) set('defaultSpeed', v)
+              }}
               options={[
                 ...SPEED_PRESETS.map((n) => ({ value: n, label: `${n}x` })),
                 { value: 0, label: 'Custom' },
@@ -47,7 +53,7 @@ export function PlaybackSettings() {
             />
           }
         />
-        {!SPEED_PRESETS.includes(s.defaultSpeed) && (
+        {customSpeed && (
           <SetRow
             title="Custom default speed"
             control={
@@ -55,6 +61,7 @@ export function PlaybackSettings() {
                 value={s.defaultSpeed}
                 min={0.5}
                 max={3.5}
+                step={0.05}
                 suffix="x"
                 onChange={(v) => set('defaultSpeed', v)}
               />

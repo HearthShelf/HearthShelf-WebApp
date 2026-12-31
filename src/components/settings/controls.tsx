@@ -1,4 +1,4 @@
-import type { ReactNode, CSSProperties } from 'react'
+import { useState, type ReactNode, type CSSProperties } from 'react'
 import { useSettingHighlight } from '@/hooks/useSettingHighlight'
 
 // Shared settings controls, mirroring the self-hosted Settings shell's small
@@ -168,15 +168,20 @@ export function NumberInput({
   value,
   min,
   max,
+  step,
   suffix,
   onChange,
 }: {
   value: number
   min?: number
   max?: number
+  step?: number
   suffix?: string
   onChange: (v: number) => void
 }) {
+  // What is being typed, which passes through values that aren't usable yet
+  // ("", "1", "1.").
+  const [draft, setDraft] = useState<string | null>(null)
   return (
     <div className="set-num-wrap">
       <input
@@ -184,11 +189,15 @@ export function NumberInput({
         className="set-num"
         min={min}
         max={max}
-        value={value}
+        step={step}
+        value={draft ?? value}
         onChange={(e) => {
+          setDraft(e.target.value)
           const n = Number(e.target.value)
-          if (!isNaN(n)) onChange(n)
+          if (e.target.value === '' || isNaN(n)) return
+          if (n >= (min ?? -Infinity) && n <= (max ?? Infinity)) onChange(n)
         }}
+        onBlur={() => setDraft(null)}
       />
       {suffix && <span className="set-num-suffix">{suffix}</span>}
     </div>
