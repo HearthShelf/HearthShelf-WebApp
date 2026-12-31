@@ -33,13 +33,16 @@ function hydrate(): Map<string, LocalSession> {
     if (!raw) return byId
     const parsed = JSON.parse(raw) as { items?: LocalSession[] }
     for (const s of parsed.items ?? []) {
-      if (s && typeof s.libraryItemId === 'string') byId.set(s.libraryItemId, s)
+      if (s && typeof s.libraryItemId === 'string') byId.set(keyOf(s), s)
     }
   } catch {
     // start empty on a bad payload
   }
   return byId
 }
+
+// Two episodes of one show share its libraryItemId.
+const keyOf = (s: LocalSession) => s.episodeId ?? s.libraryItemId
 
 function emit(byId: Map<string, LocalSession>): void {
   state = { byId }
@@ -74,7 +77,7 @@ export function pendingCount(): number {
 export function recordLocalSession(session: LocalSession): void {
   if (!session.libraryItemId || session.timeListening <= 0) return
   const byId = new Map(state.byId)
-  byId.set(session.libraryItemId, session)
+  byId.set(keyOf(session), session)
   emit(byId)
 }
 
@@ -103,8 +106,8 @@ export async function flushPendingProgress(t: AbsTarget): Promise<boolean> {
   // the flush was in flight).
   const byId = new Map(state.byId)
   for (const sent of items) {
-    const cur = byId.get(sent.libraryItemId)
-    if (cur && cur.updatedAt <= sent.updatedAt) byId.delete(sent.libraryItemId)
+    const cur = byId.get(keyOf(sent))
+    if (cur && cur.updatedAt <= sent.updatedAt) byId.delete(keyOf(sent))
   }
   emit(byId)
   return true

@@ -4,8 +4,8 @@ import { useActiveServer } from '@/hooks/useActiveServer'
 import { useConnectActiveServer } from '@/hooks/useConnectActiveServer'
 
 /**
- * A lookup of the user's per-item listening progress, keyed by libraryItemId,
- * for the active server. Backed by /api/me (mediaProgress[]); shared across
+ * A lookup of the user's listening progress for the active server, keyed by
+ * libraryItemId for books and by episode id for podcast episodes. Backed by /api/me (mediaProgress[]); shared across
  * tiles, shelves, and detail pages. Refreshed when progress lands: the player
  * invalidates this key after each saveProgress, and mark-finished does too.
  */
@@ -21,6 +21,6 @@ export function useMediaProgress(): Map<string, MediaProgress> {
   })
 
   const byId = new Map<string, MediaProgress>()
-  for (const p of data ?? []) byId.set(p.libraryItemId, p)
+  for (const p of data ?? []) byId.set(p.episodeId ?? p.libraryItemId, p)
   return byId
 }

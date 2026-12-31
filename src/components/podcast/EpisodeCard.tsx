@@ -21,7 +21,7 @@ export interface EpisodeCardData {
   podcastItemId: string
   /** Parent show's display title (the byline on the row). */
   podTitle: string
-  /** 0..1, resolved from /api/me by the parent item's progress. */
+  /** 0..1, resolved from /api/me by episode id. */
   played?: number
 }
 

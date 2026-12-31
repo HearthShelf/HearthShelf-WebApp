@@ -74,6 +74,8 @@ export interface NowPlaying {
   serverId: string
   serverUrl: string
   itemId: string
+  /** Set when a podcast episode is playing (itemId is then its show). */
+  episodeId?: string
   /** The book's library, when known (picks its starting speed). */
   libraryId?: string
   title: string
@@ -224,7 +226,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       let res = await sync(cur.playSessionId)
       if (res === 'gone' && !reopeningRef.current) {
         reopeningRef.current = true
-        const newId = await openPlaySession(t, cur.itemId).finally(() => {
+        const newId = await openPlaySession(t, cur.itemId, cur.episodeId).finally(() => {
           reopeningRef.current = false
         })
         if (newId) {
@@ -404,7 +406,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
         // contention (which crashed the all-in-one box). Only PATCH as a fallback
         // when there's NO open session to carry the position.
         if (!item.playSessionId) {
-          void saveProgress(t, item.itemId, sec, item.totalDurationSec).then(() =>
+          void saveProgress(t, item.itemId, sec, item.totalDurationSec, item.episodeId).then(() =>
             refreshProgress(t.serverId),
           )
           return
@@ -442,7 +444,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
                   ? { ...cur, playSessionId: null }
                   : cur,
               )
-              void openPlaySession(t, item.itemId)
+              void openPlaySession(t, item.itemId, item.episodeId)
                 .then((newId) => {
                   if (!newId) {
                     syncStateFailed()
@@ -461,9 +463,10 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
               // Connection dropped: keep the listened-time banked (unsyncedRef is
               // untouched) AND bank a replayable offline session, then go red.
               recordLocalSession({
-                id: `play_local_${item.itemId}_${sessionStartedAtRef.current}`,
+                id: `play_local_${item.episodeId ?? item.itemId}_${sessionStartedAtRef.current}`,
                 libraryItemId: item.itemId,
-                mediaType: 'book',
+                episodeId: item.episodeId,
+                mediaType: item.episodeId ? 'podcast' : 'book',
                 displayTitle: item.title,
                 duration: item.totalDurationSec,
                 currentTime: sec,
@@ -493,7 +496,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
       if (!target || !now) return
       if (Date.now() - pausedSinceRef.current < 5 * 60_000) return
       try {
-        const server = await getItemProgress(target, now.itemId)
+        const server = await getItemProgress(target, now.itemId, now.episodeId)
         if (server && !server.isFinished) {
           if (Math.abs(server.currentTimeSec - positionRef.current) > 30) {
             // The book moved on another device while this tab sat paused. ABS
@@ -520,7 +523,7 @@ export function PlayerProvider({ children }: { children: ReactNode }) {
                   ? { ...cur, playSessionId: null }
                   : cur,
               )
-              void openPlaySession(t, item.itemId)
+              void openPlaySession(t, item.itemId, item.episodeId)
                 .then((newId) => {
                   if (!newId) return
                   sessionStartedAtRef.current = Date.now()

@@ -60,7 +60,7 @@ export function PodcastLatestPage() {
               ...ep,
               podcastItemId: ep.libraryItemId,
               podTitle: ep.podcastTitle,
-              played: progressById.get(ep.libraryItemId)?.progress ?? 0,
+              played: progressById.get(ep.id)?.progress ?? 0,
             }
             return (
               <EpisodeCard

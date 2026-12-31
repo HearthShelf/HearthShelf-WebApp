@@ -10,8 +10,7 @@ import { getPlayableEpisode } from '@/api/absPodcasts'
  * A podcast episode is one audio file, so its play session yields a single
  * AbsTrack at offset 0. We shape that into a NowPlaying descriptor - the same
  * player that drives books - using the parent show's cover and the episode's
- * own title. Progress is keyed (and saved) by the parent libraryItemId, matching
- * how ABS tracks episode progress.
+ * own title. Progress is saved against the episode, not the show.
  */
 export function usePlayEpisode(): (args: {
   itemId: string
@@ -31,6 +30,7 @@ export function usePlayEpisode(): (args: {
         serverId: target.serverId,
         serverUrl: target.serverUrl,
         itemId,
+        episodeId,
         title: episodeTitle,
         author: podcastTitle,
         coverUrl: itemCoverUrl(target, itemId, 480),

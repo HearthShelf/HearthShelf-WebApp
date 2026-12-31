@@ -21,8 +21,6 @@ function PodcastDetail({ podcast }: { podcast: AbsPodcast }) {
   const cv = tintFor(title)
   const episodes = podcast.episodes
   const category = podcast.genre || 'Podcast'
-  // ABS tracks episode progress under the parent podcast item.
-  const played = progressById.get(podcast.id)?.progress ?? 0
 
   const play = (ep: EpisodeCardData) =>
     void playEpisode({
@@ -36,7 +34,7 @@ function PodcastDetail({ podcast }: { podcast: AbsPodcast }) {
     ...ep,
     podcastItemId: podcast.id,
     podTitle: title,
-    played,
+    played: progressById.get(ep.id)?.progress ?? 0,
   })
 
   return (

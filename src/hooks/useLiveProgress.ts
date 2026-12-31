@@ -79,7 +79,7 @@ export function useLiveProgress() {
       const now = p.now
       const data = ev.data
       if (!now || now.serverId !== serverId || !data || data.libraryItemId !== now.itemId) return
-      if (data.episodeId) return
+      if ((data.episodeId ?? undefined) !== now.episodeId) return
       if (ev.sessionId && ev.sessionId === now.playSessionId) return
       if (p.playing) return
       const at = data.currentTime
