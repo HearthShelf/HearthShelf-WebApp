@@ -8,6 +8,9 @@ import { Avatar } from '@/components/common/Avatar'
 import { Icon } from '@/components/common/Icon'
 import { getMe } from '@/api/absLibrary'
 import { ApiError, forgetRemembered } from '@/api/controlPlane'
+import { buildNav } from '@/components/layout/navMenu'
+import { useDiscoverEnabled, useQuestGiverEnabled } from '@/hooks/useQuestGiver'
+import { useRmabEnabled } from '@/hooks/useRmab'
 import { useAdminMe } from '@/hooks/useAdminMe'
 import { PinEntryOverlay } from '@/components/account/PinEntryOverlay'
 import { useRememberedAccounts, type RememberedAccount } from '@/store/rememberedAccounts'
@@ -173,6 +176,9 @@ function MobileDrawer({
     staleTime: 5 * 60 * 1000,
   })
   const isServerAdmin = absMe?.type === 'admin' || absMe?.type === 'root'
+  const questGiverEnabled = useQuestGiverEnabled()
+  const discoverEnabled = useDiscoverEnabled()
+  const rmabEnabled = useRmabEnabled()
 
   useEffect(() => {
     if (!open) return
@@ -190,27 +196,15 @@ function MobileDrawer({
 
   const name = user?.username || user?.firstName || user?.primaryEmailAddress?.emailAddress || '?'
 
-  const groups: { sec: string; rows: DrawerRowDef[] }[] = []
-  if (!isPodcast)
-    groups.push({
-      sec: 'Shelves',
-      rows: [
-        { id: 'collections', icon: 'folder_special', label: 'Collections', to: '/collections' },
-        { id: 'playlists', icon: 'queue_music', label: 'Playlists', to: '/playlists' },
-      ],
-    })
-  groups.push({
-    sec: 'Community',
-    rows: [{ id: 'clubs', icon: 'groups_3', label: 'Book clubs', to: '/clubs' }],
-  })
-  groups.push({
-    sec: 'Insights',
-    rows: [
-      { id: 'stats', icon: 'insights', label: 'Stats', to: '/stats' },
-      { id: 'finished', icon: 'check_circle', label: 'Finished', to: '/finished' },
-      { id: 'sessions', icon: 'history', label: 'Listening history', to: '/sessions' },
-    ],
-  })
+  // The same sections as the sidebar. Now playing has its own tab here.
+  const groups: { sec: string; rows: DrawerRowDef[] }[] = buildNav({
+    isPodcast,
+    isServerAdmin,
+    questGiverEnabled,
+    discoverEnabled,
+    rmabEnabled,
+    carMode: false,
+  }).sections.map((s) => ({ sec: s.label, rows: s.items.filter((i) => i.id !== 'player') }))
   const account: DrawerRowDef[] = [
     { id: 'settings', icon: 'person', label: 'Account', to: '/account' },
   ]
