@@ -215,7 +215,8 @@ function TelemetrySection() {
           <div className="cl-meta" style={{ flex: 1 }}>
             <div className="cl-t">Share anonymous stats</div>
             <div className="cl-d">
-              Help improve HearthShelf and power the public stats page. Off by default.
+              Help improve HearthShelf and power the public stats page. You can turn this off at any
+              time.
             </div>
           </div>
           <SelectField

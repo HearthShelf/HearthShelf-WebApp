@@ -7,6 +7,7 @@ import {
   getAuthors,
   getMe,
   updateAuthor,
+  deleteAuthor,
   renameNarrator,
   batchDeleteItems,
   batchScanItems,
@@ -516,13 +517,17 @@ export function LibraryPage() {
       for (const p of personDeleting) {
         if (p.kind === 'narrator') {
           await renameNarrator(target, activeId, p.name, 'Unknown')
+        } else {
+          await deleteAuthor(target, p.id)
         }
       }
       await invalidatePersons()
       setPersonSel(new Set())
       setPersonDeleting(null)
     } catch {
-      // leave modal open
+      // Leave the modal open to retry; some may already be gone.
+      await invalidatePersons()
+      show("Couldn't remove them all")
     } finally {
       setPersonBusy(false)
     }

@@ -157,7 +157,7 @@ export function NotificationBell() {
         void findOwnedItemByAsin(target, asin).then((itemId) =>
           navigate(
             itemId
-              ? `/item/${encodeURIComponent(itemId)}`
+              ? `/book/${encodeURIComponent(itemId)}`
               : `/upcoming/${encodeURIComponent(asin)}`,
           ),
         )
